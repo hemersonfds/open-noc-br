@@ -1,0 +1,18 @@
+# segredos e o que é só seu
+.env
+.env.*
+/noc.yaml
+/noc.yaml.*
+/compose.links.yml
+*.novo
+/copias/
+*.sql
+*.sql.gz
+*.copia
+# do computador
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.idea/
+.DS_Store

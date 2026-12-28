@@ -1,0 +1,6 @@
+# Valor exato que parece segredo e não é, com o motivo. Um por linha.
+e0ab79b62393c1d8950ac35cbf49385544b7bc515b6d2c354475dbccca055a7d  conferência do speedtest da Ookla para x86_64 (Dockerfile)
+ef97c6f3c3717744e71ea986452599251c2f66105b84186fe7a364ebcb2279a6  conferência do speedtest da Ookla para aarch64 (Dockerfile)
+78c94e6e9cdd69bc4c3fb393ef12a132363a0e9b3f725c5cfd193de5b66e11de  conferência do librespeed-cli para amd64 (Dockerfile)
+ebba182d9bc9cda28f2e1c3be829d71acd2440d4794b7aa7998ce4e40e8a2f0f  conferência do librespeed-cli para arm64 (Dockerfile)
+df4cb1c069e1874edd31b4311f1884172cec0e10  versão exata do actions/checkout (.github/workflows/conferir.yml)

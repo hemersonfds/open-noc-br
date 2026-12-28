@@ -1,0 +1,274 @@
+"""Um Zabbix de mentira para a demonstração. Responde aos mesmos métodos que o painel usa, com números INVENTADOS.
+
+Fica abaixo da API de propósito: a demonstração passa pelo mesmo código que lê o Zabbix de verdade.
+Os valores saem de uma conta sobre o relógio, então a história é sempre a mesma para o mesmo instante e não precisa ser guardada.
+"""
+import hashlib
+import json
+import math
+import time
+
+from . import config as C
+
+HORA, DIA = 3600, 86400
+
+
+def _sorte(*partes):
+    """Número de 0 a 1, sempre o mesmo para as mesmas partes."""
+    return int.from_bytes(hashlib.blake2b(repr(partes).encode(), digest_size=6).digest(), "big") / 2 ** 48
+
+
+class ZabbixDemo:
+    def __init__(self, cfg, relogio=time.time):
+        self.cfg, self.agora = cfg, relogio
+        self.passo = cfg["medicao"]["ping_a_cada"]
+        self.nascido = relogio() - 95 * DIA
+        self.links = cfg["links"]
+        self._hosts, self._itens, self._de = [], {}, {}
+        self._montar()
+
+    # ---------------------------------------------------------------- o que existe
+    def _host(self, host, nome, grupos, link):
+        hid = str(10000 + len(self._hosts))
+        self._hosts.append({"hostid": hid, "host": host, "name": nome, "proxyid": str(500 + link), "maintenance_status": "0", "hostgroups": [{"groupid": str(20 + n), "name": g} for n, g in grupos], "interfaces": []})
+        return hid
+
+    def _item(self, hid, chave, tipo, conta):
+        i = str(40000 + len(self._itens))
+        self._itens[i] = {"itemid": i, "hostid": hid, "key_": chave, "value_type": str(tipo), "conta": conta}
+
+    def _montar(self):
+        for n, l in enumerate(self.links):
+            h = self._host(C.host_do_link(l), C.nome_do_link(l), [(n + 1, C.grupo_do_link(l))], n)
+            self._item(h, C.LINK_PERDA, 0, lambda t, n=n: self.perda(n, t))
+            self._item(h, C.LINK_PING, 0, lambda t, n=n: self.ping(n, t))
+            self._item(h, C.LINK_NO_AR, 3, lambda t, n=n: 0 if self.fora(n, t) else 1)
+            for k, chave in C.VELOCIDADE.items():
+                self._item(h, chave, 1 if k == "server_name" else 0, lambda t, n=n, k=k: self.velocidade(n, k, t))
+            for k, chave in C.HTTP.items():
+                self._item(h, chave, 0, lambda t, n=n, k=k: self.http(n, k, t))
+            self._item(h, C.VIVO, 3, lambda t: int(t))
+            self._item(h, C.SAIDA, 1, lambda t, n=n: "demo-%d" % n)
+            self._item(h, C.ROTAS, 4, lambda t, n=n: json.dumps(self.rotas(n, t)))
+            for m, d in enumerate(self.cfg["destinos"]):
+                h = self._host(C.host_do_destino(l, d), C.nome_do_destino(l, d), [(n + 1, C.grupo_do_link(l))], n)
+                self._item(h, C.PERDA, 0, lambda t, n=n, m=m: self.perda_destino(n, m, t))
+                self._item(h, C.TEMPO, 0, lambda t, n=n, m=m: self.tempo_destino(n, m, t))
+        self._por_nome = {h["host"]: h for h in self._hosts}
+
+    # ---------------------------------------------------------------- como cada coisa se comporta
+    def base(self, n):
+        """Ping de costume, em segundos: cada link tem o seu."""
+        return (0.009, 0.016, 0.021, 0.042, 0.03)[n % 5] + 0.002 * (n // 5)
+
+    def fora(self, n, t):
+        """O segundo link cai 25 minutos num dia sim, outro não; os demais, poucos minutos de vez em quando."""
+        dia, seg = divmod(t, DIA)
+        if n % 5 == 1 and dia % 2 == 0:
+            ini = 6 * HORA + _sorte("queda", n, dia) * 14 * HORA
+            return ini <= seg < ini + 1500
+        if _sorte("curta", n, dia) < 0.12:
+            ini = _sorte("hora", n, dia) * 23 * HORA
+            return ini <= seg < ini + 300
+        return False
+
+    def perda(self, n, t):
+        if self.fora(n, t):
+            return 100
+        ruim = 0.04 if n % 5 == 4 else 0.003
+        return 33.333 if _sorte("perda", n, int(t) // self.passo) < ruim else 0
+
+    def ping(self, n, t):
+        if self.fora(n, t):
+            return None
+        onda = 1 + 0.12 * math.sin(t / 9000 + n) + 0.25 * (_sorte("ping", n, int(t) // self.passo) - 0.4)
+        return round(self.base(n) * onda, 6)
+
+    def velocidade(self, n, campo, t):
+        if self.fora(n, t):
+            return None
+        c = self.links[n]["contratado"] or {"download": 180, "upload": 22}
+        pico = 1 - 0.18 * max(0, math.sin((t % DIA) / DIA * 2 * math.pi - 0.6)) * (n % 3)
+        s = _sorte("vel", n, campo, int(t) // HORA)
+        if campo == "server_name":
+            return "Servidor de demonstração"
+        if campo == "ping_ms":
+            return round(self.base(n) * 1000 * (1.05 + 0.3 * s), 1)
+        if campo == "jitter_ms":
+            return round(0.2 + 2 * s * (1 + n % 5), 1)
+        return round(c["download" if campo == "download_mbps" else "upload"] * pico * (0.9 + 0.09 * s), 1)
+
+    def http(self, n, campo, t):
+        if self.fora(n, t):
+            return None
+        ms, s = self.base(n) * 1000, 0.9 + 0.3 * _sorte("http", n, campo, int(t) // 60)
+        partes = {"dns_ms": 1.5, "tcp_ms": ms, "tls_ms": 2.1 * ms + 8, "server_wait_ms": 1.2 * ms + 4}
+        if campo in partes:
+            return round(partes[campo] * s, 2)
+        return round((sum(partes.values()) + (1 if campo == "total_ms" else 0)) * s, 2)
+
+    @staticmethod
+    def _entre(x, y):
+        """Distância em km entre dois lugares do catálogo."""
+        o, l = C.LUGARES[x], C.LUGARES[y]
+        a, b = math.radians(o["lat"]), math.radians(l["lat"])
+        c = math.sin(a) * math.sin(b) + math.cos(a) * math.cos(b) * math.cos(math.radians(o["lon"] - l["lon"]))
+        return 6371 * math.acos(max(-1, min(1, c)))
+
+    def _km(self, d):
+        sem_cidade = not d["lugar"] or C.LUGARES[d["lugar"]].get("area")
+        return 60 if sem_cidade else self._entre(self.cfg["origem"], d["lugar"])
+
+    def problema_destino(self, n, m, t):
+        """'fora', 'lento' ou ''. Um destino caído em um link só e outro lento em outro, para a tela ter o que mostrar."""
+        total, seg = len(self.cfg["destinos"]), int(t)
+        if n == min(1, len(self.links) - 1) and m == (seg // (4 * HORA) * 7 + 2) % total and seg % (4 * HORA) > 1500:
+            return "fora"
+        if n == len(self.links) - 1 and m == (seg // (3 * HORA) * 5 + 3) % total and seg % (3 * HORA) > 1.2 * HORA:
+            return "lento"
+        return ""
+
+    def perda_destino(self, n, m, t):
+        if self.fora(n, t) or self.problema_destino(n, m, t) == "fora":
+            return 100
+        return 33.333 if _sorte("pd", n, m, int(t) // self.passo) < 0.002 else 0
+
+    def tempo_destino(self, n, m, t):
+        if self.perda_destino(n, m, t) == 100:
+            return 0
+        volta = self.base(n) + self._km(self.cfg["destinos"][m]) * (1.35 + 0.35 * _sorte("rota", n, m)) / 100000
+        if self.problema_destino(n, m, t) == "lento":
+            volta = volta * 2.2 + 0.06
+        return round(volta * (0.98 + 0.08 * _sorte("td", n, m, int(t) // self.passo)), 6)
+
+    def rotas(self, n, t):
+        saida, o = {}, self.cfg["origem"]
+        meios = [x for x in ("miami", "nova-york", "lisboa", "londres", "singapura") if x != o]
+        for m, d in enumerate(self.cfg["destinos"]):
+            if not d["rota"]:
+                continue
+            longe = self._km(d) > 5000
+            perto = sorted(meios, key=lambda x: self._entre(o, x) + self._entre(x, d["lugar"]))[:2]
+            p = [o] + ([perto[(n + m) % 2]] if longe else []) + [d["lugar"]]
+            p = [x for k, x in enumerate(p) if x not in p[:k]]
+            if longe and (n + m) % 4 == 0:
+                p[-1] += "|?"
+            saida[d["lugar"]] = {"p": p, "ms": round(self.tempo_destino(n, m, t) * 1000) or round(self._km(d) / 70), "d": d["nome"]}
+        return saida
+
+    # ---------------------------------------------------------------- séries
+    def _instantes(self, item, de, ate):
+        chave = item["key_"]
+        if chave in C.VELOCIDADE.values():
+            passo = max(1, self.cfg["medicao"]["velocidade_a_cada"]) * 60
+            desvio = 7 * 60 * (int(item["hostid"]) % 5)
+        elif chave == C.ROTAS:
+            passo, desvio = DIA, 8 * HORA
+        else:
+            passo, desvio = self.passo, int(item["itemid"]) % self.passo
+        t = (int(max(de, self.nascido)) - desvio) // passo * passo + desvio
+        while t <= ate:
+            if t >= de:
+                yield t
+            t += passo
+
+    def _valores(self, item, de, ate):
+        for t in self._instantes(item, de, ate):
+            v = item["conta"](t)
+            if v is not None:
+                yield t, v
+
+    def _ultimo(self, item):
+        agora = self.agora()
+        for janela in (300, 3 * HORA, 30 * HORA):
+            v = list(self._valores(item, agora - janela, agora))
+            if v:
+                return v[-1]
+        return 0, ""
+
+    # ---------------------------------------------------------------- os métodos da API
+    def chamar(self, metodo, params=None):
+        return getattr(self, "_" + metodo.replace(".", "_"))(params or {})
+
+    def _apiinfo_version(self, _):
+        return "7.0 de demonstração"
+
+    def _host_get(self, _):
+        return self._hosts
+
+    def _item_get(self, p):
+        quero, saida = set(p["hostids"]), []
+        for i in self._itens.values():
+            if i["hostid"] in quero:
+                c, v = self._ultimo(i)
+                saida.append({"itemid": i["itemid"], "hostid": i["hostid"], "key_": i["key_"], "value_type": i["value_type"], "lastvalue": str(v), "lastclock": str(c)})
+        return saida
+
+    def _history_get(self, p):
+        agora, saida = self.agora(), []
+        de = p.get("time_from", agora - 8 * DIA)
+        for i in p["itemids"]:
+            saida += [{"itemid": i, "clock": str(t), "value": str(v)} for t, v in self._valores(self._itens[i], de, agora)]
+        saida.sort(key=lambda x: int(x["clock"]), reverse=p.get("sortorder") == "DESC")
+        return saida[:p["limit"]] if "limit" in p else saida
+
+    def _trend_get(self, p):
+        """Médias por hora, tiradas de 6 instantes de cada hora: basta para a demonstração e abre rápido."""
+        fim, saida = int(self.agora()) // HORA * HORA, []
+        for i in p["itemids"]:
+            conta, hora = self._itens[i]["conta"], int(max(p["time_from"], self.nascido)) // HORA * HORA
+            while hora < fim:
+                vs = [v for v in (conta(hora + 300 + 600 * k) for k in range(6)) if v is not None]
+                if vs:
+                    saida.append({"itemid": i, "clock": str(hora), "num": str(HORA // self.passo), "value_avg": str(sum(vs) / len(vs))})
+                hora += HORA
+        return saida
+
+    def _eventos(self, desde):
+        """Alertas tirados do comportamento de cada um: [(inicio, fim ou None, gatilho, nome, gravidade, host)]."""
+        agora = int(self.agora())
+        def varre(ident, host, nome, gravidade, ruim, passo=300):
+            ini, t = None, int(desde) // passo * passo
+            while t <= agora:
+                r = ruim(t)
+                if r and ini is None:
+                    ini = t
+                elif not r and ini is not None:
+                    yield ini, t, ident, nome, gravidade, host
+                    ini = None
+                t += passo
+            if ini is not None:
+                yield ini, None, ident, nome, gravidade, host
+        for n, l in enumerate(self.links):
+            yield from varre("L%d" % n, self._por_nome[C.host_do_link(l)], C.LINK_FORA, 5, lambda t, n=n: self.fora(n, t))
+            for m, d in enumerate(self.cfg["destinos"]):
+                h = self._por_nome[C.host_do_destino(l, d)]
+                for tipo, nome, g in (("fora", C.SEM_PING, 4), ("lento", C.PING_ALTO, 2)):
+                    if n in (min(1, len(self.links) - 1), len(self.links) - 1):
+                        yield from varre("%s%d.%d" % (tipo[0], n, m), h, nome, g, lambda t, n=n, m=m, tipo=tipo: self.problema_destino(n, m, t) == tipo)
+
+    @staticmethod
+    def _eid(ini, ident):
+        return str(int(ini) * 1000 + int(_sorte(ident) * 999))
+
+    def _problem_get(self, _):
+        return [{"eventid": self._eid(a, i), "objectid": i, "clock": str(a), "name": nome, "severity": str(g), "acknowledged": "0", "suppressed": "0", "opdata": ""} for a, b, i, nome, g, h in self._eventos(self.agora() - 8 * HORA) if b is None]
+
+    def _trigger_get(self, p):
+        abertos = {i: h for _, b, i, _, _, h in self._eventos(self.agora() - 8 * HORA) if b is None}
+        return [{"triggerid": i, "hosts": [{"hostid": abertos[i]["hostid"], "name": abertos[i]["name"]}]} for i in p["triggerids"] if i in abertos]
+
+    def _event_get(self, p):
+        fechados = [e for e in self._eventos(self.agora() - 30 * HORA) if e[1]]
+        if "eventids" in p:
+            quero = set(p["eventids"])
+            return [{"eventid": e, "clock": str(b)} for a, b, i, _, _, _ in fechados for e in [self._eid(b, i + "fim")] if e in quero]
+        return [{"eventid": self._eid(a, i), "clock": str(a), "name": nome, "severity": str(g), "r_eventid": self._eid(b, i + "fim"), "hosts": [{"hostid": h["hostid"], "name": h["name"]}]} for a, b, i, nome, g, h in fechados]
+
+    def _proxy_get(self, _):
+        return [{"proxyid": str(500 + n), "name": C.proxy_do(l), "lastaccess": str(int(self.agora()) - 2 - n), "operating_mode": "0"} for n, l in enumerate(self.links)]
+
+    def _maintenance_get(self, _):
+        a = int(self.agora()) // DIA * DIA
+        h = self._hosts[0]
+        return [{"maintenanceid": "1", "name": "Troca de cabo (exemplo)", "active_since": str(a), "active_till": str(a + DIA), "hosts": [{"hostid": h["hostid"], "name": h["name"]}], "hostgroups": []}]

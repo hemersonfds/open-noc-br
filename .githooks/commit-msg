@@ -1,0 +1,5 @@
+#!/bin/sh
+for p in python3 python py; do
+  if "$p" -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1; then exec "$p" ferramentas/trava.py --mensagem "$1"; fi
+done
+exit 1

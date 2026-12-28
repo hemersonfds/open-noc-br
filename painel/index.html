@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="soft">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>NOC</title>
+  <link rel="icon" href="/icone.svg?v={{V}}">
+  <link rel="stylesheet" href="/estilo.css?v={{V}}">
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></symbol>
+    <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  </svg>
+
+  <nav id="sideNav" class="sidebar side-left" aria-label="Menu lateral">
+    <div class="side-brand"><img src="/icone.svg?v={{V}}" alt=""><span class="sl"><strong data-nome>NOC</strong><small>Links de internet</small></span></div>
+    <button type="button" class="side-item" data-act="go" data-go="resumo"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"/></svg></span><span class="sl">Visão geral</span></button>
+    <button type="button" class="side-item" data-act="go" data-go="wan"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-globe"/></svg></span><span class="sl">Internet</span></button>
+    <button type="button" class="side-item" data-act="go" data-go="icmp"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ping"/></svg></span><span class="sl">Ping</span></button>
+    <button type="button" class="side-item" data-act="go" data-go="incidentes"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell"/></svg></span><span class="sl">Alertas</span></button>
+    <button type="button" class="side-item" data-act="go" data-go="infra"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server"/></svg></span><span class="sl">Monitoramento</span></button>
+    <hr class="side-sep">
+    <button type="button" class="side-item" data-act="refresh" title="Atualizar agora (r)"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"/></svg></span><span class="sl">Atualizar agora</span></button>
+    <button type="button" class="side-item" data-act="theme" title="Alternar aparência"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"/></svg></span><span class="sl" id="sideThemeLabel">Aparência: Claro</span></button>
+    <button type="button" class="side-item" data-act="tv" title="Modo TV (t)"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tv"/></svg></span><span class="sl">Abrir modo TV</span></button>
+  </nav>
+
+  <aside id="quick" class="sidebar side-right" aria-label="Painel rápido">
+    <div class="qp-body" id="quickBody">
+      <header class="qp-head">
+        <div><small>PAINEL RÁPIDO</small><h2 id="qpTitle">Como está o NOC</h2><p id="qpSub"></p></div>
+        <button type="button" class="icon" data-act="side-close" aria-label="Fechar o painel rápido">×</button>
+      </header>
+      <div class="qp-tabs" role="tablist" aria-label="Assuntos do painel rápido">
+        <button type="button" role="tab" class="qp-tab" data-act="panel-tab" data-tab="estado" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg><span>Estado</span><b class="qp-badge" data-badge="estado"></b></button>
+        <button type="button" role="tab" class="qp-tab" data-act="panel-tab" data-tab="placar" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg><span>Placar</span></button>
+        <button type="button" role="tab" class="qp-tab" data-act="panel-tab" data-tab="eventos" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg><span>Eventos</span><b class="qp-badge" data-badge="eventos"></b></button>
+      </div>
+      <section class="qp-pane" id="qpEstado" data-pane="estado" role="tabpanel" aria-label="Estado"></section>
+      <section class="qp-pane" id="qpPlacar" data-pane="placar" role="tabpanel" aria-label="Placar" hidden></section>
+      <section class="qp-pane" id="qpEventos" data-pane="eventos" role="tabpanel" aria-label="Eventos" hidden></section>
+    </div>
+    <div class="qp-rail">
+      <img class="qp-logo" src="/icone.svg?v={{V}}" alt="">
+      <button type="button" class="qp-ico" data-act="panel-tab" data-tab="estado" aria-label="Estado" title="Estado"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg><b class="qp-badge" id="qpBadgeEstado" data-badge="estado"></b></button>
+      <button type="button" class="qp-ico" data-act="panel-tab" data-tab="placar" aria-label="Placar" title="Placar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg></button>
+      <button type="button" class="qp-ico" data-act="panel-tab" data-tab="eventos" aria-label="Eventos" title="Eventos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg><b class="qp-badge" id="qpBadgeEventos" data-badge="eventos"></b></button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <div class="brand"><strong data-nome>NOC</strong><small>Links de internet</small></div>
+    <nav id="sectionNav" aria-label="Seções">
+      <button type="button" data-act="go" data-go="resumo"><span class="ni" aria-hidden="true">📊</span><span><span class="lbl-full">Visão geral</span><span class="lbl-short" aria-hidden="true">Geral</span></span></button>
+      <button type="button" data-act="go" data-go="wan"><span class="ni" aria-hidden="true">🌐</span><span>Internet</span></button>
+      <button type="button" data-act="go" data-go="icmp"><span class="ni" aria-hidden="true">📡</span><span>Ping</span></button>
+      <button type="button" data-act="go" data-go="incidentes"><span class="ni" aria-hidden="true">🔔</span><span>Alertas</span></button>
+      <button type="button" data-act="go" data-go="infra"><span class="ni" aria-hidden="true">🛰️</span><span><span class="lbl-full">Monitoramento</span><span class="lbl-short" aria-hidden="true">Monitor.</span></span></button>
+    </nav>
+    <div class="search" role="search">
+      <input id="search" type="search" placeholder="Buscar equipamento, alerta ou link   ( / )" autocomplete="off" spellcheck="false"
+             role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list" aria-label="Buscar">
+      <div id="suggest" class="suggest" role="listbox" hidden></div>
+    </div>
+    <div class="actions">
+      <button type="button" id="healthPill" class="pill" data-level="unknown" data-act="drawer" data-kind="health" data-id="geral"><i aria-hidden="true"></i><span>Sistema</span></button>
+      <button type="button" id="livePill" class="pill" data-level="live" data-act="pause" title="Atualização automática"><i aria-hidden="true"></i><span id="liveText">Conectando</span><b id="liveCount"></b></button>
+      <button type="button" class="icon" data-act="refresh" title="Atualizar agora (r)" aria-label="Atualizar agora">↻</button>
+      <button type="button" class="icon wide" data-act="theme" title="Alternar aparência"><span id="themeLabel">Claro</span></button>
+      <button type="button" class="icon" id="tvButton" data-act="tv" title="Modo TV (t)" aria-pressed="false">TV</button>
+      <button type="button" class="icon" data-act="help" title="Atalhos (?)" aria-label="Atalhos do teclado">?</button>
+      <span class="clock" id="clock" aria-hidden="true">--:--:--</span>
+    </div>
+  </header>
+
+  <p class="demo-aviso" id="demoAviso" role="note" hidden><strong>Demonstração.</strong> Links, medidas e alertas desta tela são inventados: nada aqui foi medido.</p>
+
+  <div class="tvbar" id="shortcutBar" hidden>
+    <strong id="tvScene">Visão geral</strong>
+    <div class="tvdots" id="tvDots"></div>
+    <div class="tvctl">
+      <button type="button" data-act="tv-prev" aria-label="Cena anterior">◀</button>
+      <button type="button" id="tvPause" data-act="tv-pause" aria-label="Pausar rotação">❚❚</button>
+      <button type="button" data-act="tv-next" aria-label="Próxima cena">▶</button>
+      <button type="button" data-act="tv-exit">Sair da TV</button>
+    </div>
+    <div class="tvprogress"><i id="tvProgress"></i></div>
+  </div>
+
+  <div class="filterbar" id="filterbar" aria-label="Filtros da lista de alertas" hidden></div>
+
+  <main id="main" aria-busy="true">
+    <section id="resumo" class="scene" aria-labelledby="h-resumo">
+      <h2 id="h-resumo" class="sr">Visão geral</h2>
+      <div id="hero" class="hero panel"><div class="skeleton tall"></div></div>
+
+      <article class="panel timeline" id="eventsPanel">
+        <div class="panel-head">
+          <div><small>HOJE E NOS ÚLTIMOS DIAS</small><h3>O que aconteceu</h3></div>
+          <div class="tools">
+            <div class="seg" id="tlRange" role="group" aria-label="Janela da linha do tempo"></div>
+            <button type="button" class="chip" data-act="tl-reset" title="Voltar ao zoom inicial">Zoom inicial</button>
+          </div>
+        </div>
+        <div class="chart-box"><div id="timelineChart" class="chart" role="img" aria-label="Linha do tempo de alertas, quedas de link e manutenções"></div><p id="timelineEmpty" class="empty overlay" hidden></p></div>
+        <p class="note" id="tlNote"></p>
+        <p class="hint">Use a roda do mouse para aproximar e arraste para mover. Toque em um ponto para ver os detalhes.</p>
+        <div class="resolved" id="resolvedBox" aria-live="polite"></div>
+      </article>
+
+      <article class="panel score-panel" id="scorePanel">
+        <div class="panel-head">
+          <div><small>PLACAR DOS LINKS</small><h3>Quem está melhor</h3></div>
+          <div class="tools"><div class="seg" id="scoreRange" role="group" aria-label="Período do placar"></div></div>
+        </div>
+        <div id="scoreList" class="score-list"></div>
+        <p class="note" id="scoreNote"></p>
+      </article>
+    </section>
+
+    <section id="wan" class="scene" aria-labelledby="h-wan">
+      <div class="section-head"><div><small>CONEXÃO COM A INTERNET</small><h2 id="h-wan">Internet</h2><p>Como está cada link, a velocidade em relação ao contratado e quanto tempo ficou no ar. Toque em um link para ver o diagnóstico.</p></div><span class="state-tag" id="wanState">Consultando</span></div>
+      <div id="wanCards" class="wan-grid"><div class="skeleton card"></div><div class="skeleton card"></div><div class="skeleton card"></div></div>
+      <article class="panel wan-chart">
+        <div class="panel-head">
+          <div><small>COMPARATIVO</small><h3>Um link contra o outro</h3></div>
+          <div class="tools"><div class="seg" id="wanMetric" role="group" aria-label="Métrica"></div><div class="seg" id="wanRange" role="group" aria-label="Período"></div></div>
+        </div>
+        <div class="chart-box tall"><div id="wanChart" class="chart" role="img" aria-label="Histórico de resposta ou perda de pacotes dos links"></div><p id="wanEmpty" class="empty overlay" hidden></p></div>
+      </article>
+      <article class="panel speed-panel" id="speedPanel">
+        <div class="panel-head">
+          <div><small>HISTÓRICO DOS TESTES</small><h3>Velocidade de cada link ao longo do tempo</h3></div>
+          <div class="tools"><span class="state-tag" id="speedState">Consultando</span><div class="seg" id="speedMetric" role="group" aria-label="Medida"></div><div class="seg" id="speedView" role="group" aria-label="Visão do gráfico"></div><div class="seg" id="speedRange" role="group" aria-label="Período"></div></div>
+        </div>
+        <div class="chart-box"><div id="speedChart" class="chart" role="img" aria-label="Histórico dos testes de velocidade de cada link: download, upload ou ping. Os mesmos números estão na tabela abaixo do gráfico."></div><p id="speedEmpty" class="empty overlay" hidden></p></div>
+        <div id="speedTable" class="table-wrap"></div>
+        <p class="note" id="speedNote"></p>
+      </article>
+      <article class="panel" id="webPanel">
+        <div class="panel-head"><div><small>TEMPO ATÉ O PRIMEIRO BYTE</small><h3>Quanto uma página demora para começar a abrir</h3></div><span class="state-tag" id="webState">Consultando</span></div>
+        <div id="webBars" class="web-bars"></div>
+        <p class="note">A mesma página pequena do Google, aberta por cada link. As cores mostram onde o tempo foi gasto. Quanto menor, melhor.</p>
+      </article>
+      <article class="panel" id="routesPanel">
+        <div class="panel-head">
+          <div><small>ROTAS</small><h3>Por onde cada link passa</h3></div>
+          <div class="tools"><div class="seg" id="routesLink" role="group" aria-label="Link"></div></div>
+        </div>
+        <div id="routesList" class="table-wrap"></div>
+        <p class="note" id="routesNote"></p>
+      </article>
+    </section>
+
+    <section id="icmp" class="scene" aria-labelledby="h-icmp">
+      <div class="section-head">
+        <div><small>PING DOS DESTINOS, LINK A LINK</small><h2 id="h-icmp">Ping dos destinos</h2><p>Cada link testa os mesmos destinos com ping. Aqui estão os que ficaram sem resposta ou com ping alto, quando começou e quando voltaram ao normal.</p></div>
+        <span class="state-tag" id="icmpState">Consultando</span>
+      </div>
+      <article class="panel svc-panel" id="svcPanel">
+        <div class="panel-head">
+          <div><small>SERVIÇOS DO DIA A DIA</small><h3>Como estão os serviços em cada link</h3></div>
+          <span class="state-tag" id="svcState">Consultando</span>
+        </div>
+        <div id="svcGrid"><div class="skeleton card"></div></div>
+        <p class="note" id="svcNote"></p>
+      </article>
+      <div id="icmpLinks" class="icmp-links"><div class="skeleton card"></div><div class="skeleton card"></div><div class="skeleton card"></div></div>
+      <article class="panel icmp-problems" id="icmpProblems">
+        <div class="panel-head">
+          <div><small>DESTINOS COM PROBLEMA</small><h3>Sem ping ou com ping alto</h3></div>
+          <div class="tools"><div class="seg" id="icmpShow" role="group" aria-label="Situação"></div><div class="seg" id="icmpRange" role="group" aria-label="Período"></div></div>
+        </div>
+        <div id="icmpTable" class="table-wrap"></div>
+        <p class="note" id="icmpDiscarded" hidden></p>
+        <p class="note" id="icmpNote"></p>
+      </article>
+      <div class="icmp-charts">
+        <article class="panel">
+          <div class="panel-head">
+            <div><small>COMPARATIVO</small><h3>Um link contra o outro, todos os destinos</h3></div>
+            <div class="tools"><div class="seg" id="icmpMetric" role="group" aria-label="Métrica"></div><div class="seg" id="icmpScope" role="group" aria-label="Destinos"></div></div>
+          </div>
+          <div class="chart-box"><div id="icmpCompareChart" class="chart" role="img" aria-label="Comparação do ping dos destinos entre os links"></div><p id="icmpCompareEmpty" class="empty overlay" hidden></p></div>
+        </article>
+        <article class="panel">
+          <div class="panel-head">
+            <div><small>COMPARATIVO</small><h3>Um destino em todos os links</h3></div>
+            <div class="tools"><select id="icmpDest" data-act="icmp-dest" aria-label="Destino"></select></div>
+          </div>
+          <div class="chart-box"><div id="icmpDestChart" class="chart" role="img" aria-label="Ping de um destino em cada link"></div><p id="icmpDestEmpty" class="empty overlay" hidden></p></div>
+        </article>
+      </div>
+      <article class="panel mundo-panel" id="mundoPanel">
+        <div class="panel-head">
+          <div><small>ONDE FICAM OS DESTINOS</small><h3>Ping médio de cada link, por lugar</h3></div>
+          <div class="tools"><span class="state-tag" id="mundoState">Consultando</span><div class="seg" id="mundoZoom" role="group" aria-label="Zoom do mapa"></div><div class="seg" id="mundoRange" role="group" aria-label="Período"></div></div>
+        </div>
+        <div class="chart-box mundo-box"><div id="mundoChart" class="chart" role="img" aria-label="Mapa-múndi com os lugares dos destinos do ping. Ao passar o mouse ou tocar num lugar aparece a média do ping de cada link. Os mesmos dados estão na lista abaixo do mapa."></div><p id="mundoEmpty" class="empty overlay" hidden></p></div>
+        <p class="note" id="mundoUnplaced" hidden></p>
+        <p class="note" id="mundoNote"></p>
+        <details class="mundo-lista" id="mundoLista" hidden><summary>Ver os lugares em lista</summary><div id="mundoListaBody" class="table-wrap"></div></details>
+      </article>
+    </section>
+
+    <section id="incidentes" class="scene" aria-labelledby="h-inc">
+      <div class="section-head">
+        <div><small>O QUE PEDE ATENÇÃO</small><h2 id="h-inc">Alertas <span class="count" id="incTitleCount"></span></h2><p class="tap-hint">Os assuntos que mais aparecem e os equipamentos com mais alertas, e a lista completa logo abaixo. O mesmo resumo fica também no Painel rápido, na borda direita da tela.</p></div>
+        <div class="tools"><span class="state-tag" id="incState">Consultando</span></div>
+      </div>
+      <div id="subjectsWrap" class="subjects-wrap">
+        <div id="incCards" class="subject-grid"></div>
+        <article class="panel top-hosts"><div class="panel-head"><div><small>EQUIPAMENTOS</small><h3>Os que mais aparecem</h3></div></div><div id="topHosts" class="chip-list"></div></article>
+      </div>
+      <article class="panel inc-main" id="incPanel">
+        <div class="panel-head">
+          <div><small>LISTA COMPLETA</small><h3>Todos os alertas</h3></div>
+          <div class="tools">
+            <div class="seg" id="groupBy" role="group" aria-label="Agrupar por"></div>
+            <button type="button" class="chip" data-act="export-csv" title="Exportar a lista filtrada (e)">Exportar CSV</button>
+            <button type="button" class="chip" data-act="copy-link" title="Copia a URL com os filtros atuais">Copiar link</button>
+            <button type="button" class="chip primary" id="listToggle" data-act="toggle-list" aria-expanded="false" aria-controls="incListWrap">Ver lista completa</button>
+          </div>
+        </div>
+        <div id="incListWrap" hidden><div id="incTable" class="table-wrap"></div></div>
+      </article>
+    </section>
+
+    <section id="infra" class="scene" aria-labelledby="h-infra">
+      <div class="section-head"><div><small>QUEM CUIDA DOS DADOS</small><h2 id="h-infra">Monitoramento</h2><p>Pontos de coleta, manutenções em andamento e a saúde do próprio NOC.</p></div></div>
+      <div class="grid-3">
+        <article class="panel"><div class="panel-head"><div><small>PONTOS DE COLETA</small><h3>Quem coleta os dados</h3></div><span class="state-tag" id="proxyCount">—</span></div><div id="proxies" class="cards"></div></article>
+        <article class="panel"><div class="panel-head"><div><small>MANUTENÇÕES</small><h3>Em andamento</h3></div><span class="state-tag" id="maintCount">—</span></div><div id="maint" class="cards"></div></article>
+        <article class="panel"><div class="panel-head"><div><small>SAÚDE DO NOC</small><h3>O monitor está bem?</h3></div><span class="state-tag" id="healthState">—</span></div><div id="healthGrid" class="hc-grid"></div></article>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot"><span>Feito com <a href="/licencas.txt">software de terceiros</a>; dados do Zabbix</span><span>Atalhos: / busca · t TV · r atualizar · p pausar · e exportar · ? ajuda</span></footer>
+
+  <div id="drawerBackdrop" class="backdrop" hidden></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" tabindex="-1" hidden>
+    <header>
+      <button type="button" id="drawerBack" class="icon" data-act="drawer-back" aria-label="Voltar" hidden>←</button>
+      <div><small id="drawerKicker"></small><h2 id="drawerTitle"></h2></div>
+      <button type="button" class="icon" data-act="close-drawer" aria-label="Fechar">×</button>
+    </header>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+
+  <dialog id="help" class="help" aria-labelledby="helpTitle">
+    <header><h2 id="helpTitle">Atalhos e dicas</h2><button type="button" class="icon" data-act="close-help" aria-label="Fechar">×</button></header>
+    <dl>
+      <div><dt>/</dt><dd>Buscar equipamento, alerta ou link</dd></div>
+      <div><dt>t</dt><dd>Modo TV: tela cheia com rotação automática (← → trocam, espaço pausa, Esc sai)</dd></div>
+      <div><dt>r</dt><dd>Atualizar agora</dd></div>
+      <div><dt>p</dt><dd>Pausar ou retomar a atualização automática</dd></div>
+      <div><dt>e</dt><dd>Exportar a lista filtrada em CSV</dd></div>
+      <div><dt>Esc</dt><dd>Fechar a gaveta, a busca ou o modo TV</dd></div>
+      <div><dt>Link</dt><dd>Filtros, gaveta e modo TV ficam no endereço: copie o link para compartilhar a mesma tela</dd></div>
+    </dl>
+  </dialog>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+  <noscript><p class="empty">Esta página precisa de JavaScript.</p></noscript>
+
+  <script src="/config.js?v={{V}}"></script>
+  <script src="/echarts.min.js?v={{V}}"></script>
+  <script src="/nucleo.js?v={{V}}"></script>
+  <script src="/dados.js?v={{V}}"></script>
+  <script src="/desenho.js?v={{V}}"></script>
+  <script src="/graficos.js?v={{V}}"></script>
+  <script src="/gaveta.js?v={{V}}"></script>
+  <script src="/ping.js?v={{V}}"></script>
+  <script src="/mundo.js?v={{V}}"></script>
+  <script src="/velocidade.js?v={{V}}"></script>
+  <script src="/servicos.js?v={{V}}"></script>
+  <script src="/rotas.js?v={{V}}"></script>
+  <script src="/app.js?v={{V}}"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+# Configuração do NOC. Copie para noc.yaml e ajuste: é o único arquivo que você precisa editar.
+# Depois de mudar qualquer coisa aqui, rode de novo:
+#   docker compose run --rm preparar
+#   docker compose up -d
+
+nome: Meu NOC
+fuso: America/Sao_Paulo
+
+painel:
+  porta: 8080
+  # false = o painel só abre neste computador. true = abre para a sua rede local.
+  # O painel não tem senha: leia docs/seguranca.md antes de deixar alguém de fora ver.
+  abrir_na_rede: false
+
+zabbix:
+  porta: 8081            # tela do Zabbix, sempre só neste computador
+
+# De onde você mede. Serve para conferir se o tempo de cada salto das rotas é possível.
+# Use um dos lugares de noc/lugares.json (sao-paulo, lisboa, nova-york...).
+origem: sao-paulo
+
+# Um bloco por link de internet. Pode ser um, dois ou quantos você tiver.
+links:
+  - id: fibra                     # letras minúsculas, números e hífen; não mude depois de instalar
+    nome: Fibra
+    cor: "#a855f7"
+    contratado: {download: 500, upload: 250}     # Mbps; apague a linha se não houver
+    saida: {tipo: comum}
+
+  - id: reserva
+    nome: Link reserva
+    cor: "#10d99a"
+    contratado: {download: 300, upload: 150}
+    avaliar_velocidade: false     # 5G e satélite variam muito: mostra o número sem dar nota ruim
+    saida: {tipo: comum}
+
+# saida "comum" usa a internet deste computador, igual para todos: serve só para experimentar.
+# Para medir cada link de verdade, dê um endereço da sua rede a cada medidor e mande o roteador
+# levar esse endereço pelo link certo. O passo a passo está em docs/saida-por-link.md.
+#
+#   saida: {tipo: rede, ip: 192.0.2.11}
+#
+# e descreva a rede uma vez só:
+# rede:
+#   placa: eth0                   # placa de rede do servidor Linux
+#   faixa: 192.0.2.0/24
+#   roteador: 192.0.2.1
+#   dns: [192.0.2.1]              # opcional
+
+# Endereços que dizem se o link está no ar. O link só conta como fora quando NENHUM responde.
+referencias: [1.1.1.1, 8.8.8.8, 9.9.9.9]
+
+medicao:
+  ping_a_cada: 60                 # segundos
+  velocidade_a_cada: 60           # minutos; cada teste gasta dados do link. 0 desliga
+  programa_velocidade: ookla      # Speedtest da Ookla. Em empresa use "librespeed": leia docs/velocidade.md
+  aceito_os_termos_da_ookla: false  # leia https://www.speedtest.net/about/eula e, se aceitar, troque para true. Com false não há teste
+  # servidor_velocidade: https://velocidade.exemplo.com   # só com librespeed: um servidor seu, perto de você
+  rotas_as: "05:30"               # uma vez por dia; "" desliga
+
+alertas:
+  leituras: 2                     # leituras seguidas para abrir e para fechar o alerta de link fora do ar
+  perda_pct: 20
+  ping_ms: 400                    # ping alto de um destino (média de 5 min)
+
+# O que cada link testa com ping. "lugar" põe o destino no mapa; "rota: true" mede o caminho uma vez por dia.
+# Sites grandes respondem do ponto mais perto de você: para eles use o lugar "brasil" (ou deixe sem lugar).
+destinos:
+  - {nome: Google, endereco: www.google.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: Cloudflare, endereco: www.cloudflare.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: AWS, endereco: aws.amazon.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: Microsoft, endereco: www.microsoft.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: GitHub, endereco: github.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: WhatsApp, endereco: www.whatsapp.com, grupo: Mensagens e redes sociais, lugar: brasil}
+  - {nome: Instagram, endereco: www.instagram.com, grupo: Mensagens e redes sociais, lugar: brasil}
+  - {nome: Discord, endereco: discord.com, grupo: Mensagens e redes sociais, lugar: brasil}
+  - {nome: YouTube, endereco: www.youtube.com, grupo: Vídeo, lugar: brasil}
+  - {nome: Netflix, endereco: www.netflix.com, grupo: Vídeo, lugar: brasil}
+  - {nome: Steam, endereco: store.steampowered.com, grupo: Jogos, lugar: brasil}
+  - {nome: Epic Games, endereco: www.epicgames.com, grupo: Jogos, lugar: brasil}
+  - {nome: NIC.br, endereco: registro.br, grupo: Portais e bancos, lugar: sao-paulo}
+  - {nome: Globo.com, endereco: www.globo.com, grupo: Portais e bancos, lugar: brasil}
+  - {nome: Banco do Brasil, endereco: www.bb.com.br, grupo: Portais e bancos, lugar: brasil}
+  # Endereços que a Vultr publica para quem quer medir até cada cidade.
+  - {nome: Vultr São Paulo, endereco: sao-br-ping.vultr.com, lugar: sao-paulo, rota: true}
+  - {nome: Vultr Santiago, endereco: scl-cl-ping.vultr.com, lugar: santiago, rota: true}
+  - {nome: Vultr Miami, endereco: fl-us-ping.vultr.com, lugar: miami, rota: true}
+  - {nome: Vultr Nova York, endereco: nj-us-ping.vultr.com, lugar: nova-york, rota: true}
+  - {nome: Vultr Dallas, endereco: tx-us-ping.vultr.com, lugar: dallas, rota: true}
+  - {nome: Vultr Los Angeles, endereco: lax-ca-us-ping.vultr.com, lugar: los-angeles, rota: true}
+  - {nome: Vultr Londres, endereco: lon-gb-ping.vultr.com, lugar: londres, rota: true}
+  - {nome: Vultr Paris, endereco: par-fr-ping.vultr.com, lugar: paris, rota: true}
+  - {nome: Vultr Madri, endereco: mad-es-ping.vultr.com, lugar: madri, rota: true}
+  - {nome: Vultr Frankfurt, endereco: fra-de-ping.vultr.com, lugar: frankfurt, rota: true}
+  - {nome: Vultr Joanesburgo, endereco: jnb-za-ping.vultr.com, lugar: joanesburgo, rota: true}
+  - {nome: Vultr Singapura, endereco: sgp-ping.vultr.com, lugar: singapura, rota: true}
+  - {nome: Vultr Tóquio, endereco: hnd-jp-ping.vultr.com, lugar: toquio, rota: true}
+  - {nome: Vultr Sydney, endereco: syd-au-ping.vultr.com, lugar: sydney, rota: true}
+
+# Avisos no Telegram, pelo próprio Zabbix. O token do bot e o chat ficam no .env, nunca aqui.
+telegram:
+  ligado: false
+  gravidade_minima: 3             # 2 atenção, 3 moderado, 4 importante, 5 crítico

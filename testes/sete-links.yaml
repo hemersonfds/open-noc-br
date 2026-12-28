@@ -1,0 +1,47 @@
+# Links inventados, para testar o painel com outra quantidade.
+nome: NOC de demonstração
+fuso: America/Sao_Paulo
+origem: sao-paulo
+
+links:
+  - {id: link-1, nome: "Matriz fibra"}
+  - {id: link-2, nome: "Matriz cabo"}
+  - {id: link-3, nome: "Filial norte"}
+  - {id: link-4, nome: "Filial sul"}
+  - {id: link-5, nome: "Rádio"}
+  - {id: link-6, nome: "Celular"}
+  - {id: link-7, nome: "Satélite da obra"}
+
+medicao: {programa_velocidade: librespeed}
+
+destinos:
+  - {nome: Google, endereco: www.google.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: Cloudflare, endereco: www.cloudflare.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: AWS, endereco: aws.amazon.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: Microsoft, endereco: www.microsoft.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: GitHub, endereco: github.com, grupo: Nuvem e trabalho, lugar: brasil}
+  - {nome: WhatsApp, endereco: www.whatsapp.com, grupo: Mensagens e redes sociais, lugar: brasil}
+  - {nome: Instagram, endereco: www.instagram.com, grupo: Mensagens e redes sociais, lugar: brasil}
+  - {nome: Discord, endereco: discord.com, grupo: Mensagens e redes sociais, lugar: brasil}
+  - {nome: YouTube, endereco: www.youtube.com, grupo: Vídeo, lugar: brasil}
+  - {nome: Netflix, endereco: www.netflix.com, grupo: Vídeo, lugar: brasil}
+  - {nome: Steam, endereco: store.steampowered.com, grupo: Jogos, lugar: brasil}
+  - {nome: Epic Games, endereco: www.epicgames.com, grupo: Jogos, lugar: brasil}
+  - {nome: NIC.br, endereco: registro.br, grupo: Portais e bancos, lugar: sao-paulo}
+  - {nome: Globo.com, endereco: www.globo.com, grupo: Portais e bancos, lugar: brasil}
+  - {nome: Banco do Brasil, endereco: www.bb.com.br, grupo: Portais e bancos, lugar: brasil}
+  # Endereços que a Vultr publica para quem quer medir até cada cidade.
+  - {nome: Vultr São Paulo, endereco: sao-br-ping.vultr.com, lugar: sao-paulo, rota: true}
+  - {nome: Vultr Santiago, endereco: scl-cl-ping.vultr.com, lugar: santiago, rota: true}
+  - {nome: Vultr Miami, endereco: fl-us-ping.vultr.com, lugar: miami, rota: true}
+  - {nome: Vultr Nova York, endereco: nj-us-ping.vultr.com, lugar: nova-york, rota: true}
+  - {nome: Vultr Dallas, endereco: tx-us-ping.vultr.com, lugar: dallas, rota: true}
+  - {nome: Vultr Los Angeles, endereco: lax-ca-us-ping.vultr.com, lugar: los-angeles, rota: true}
+  - {nome: Vultr Londres, endereco: lon-gb-ping.vultr.com, lugar: londres, rota: true}
+  - {nome: Vultr Paris, endereco: par-fr-ping.vultr.com, lugar: paris, rota: true}
+  - {nome: Vultr Madri, endereco: mad-es-ping.vultr.com, lugar: madri, rota: true}
+  - {nome: Vultr Frankfurt, endereco: fra-de-ping.vultr.com, lugar: frankfurt, rota: true}
+  - {nome: Vultr Joanesburgo, endereco: jnb-za-ping.vultr.com, lugar: joanesburgo, rota: true}
+  - {nome: Vultr Singapura, endereco: sgp-ping.vultr.com, lugar: singapura, rota: true}
+  - {nome: Vultr Tóquio, endereco: hnd-jp-ping.vultr.com, lugar: toquio, rota: true}
+  - {nome: Vultr Sydney, endereco: syd-au-ping.vultr.com, lugar: sydney, rota: true}

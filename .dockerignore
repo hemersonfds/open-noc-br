@@ -1,0 +1,6 @@
+*
+!noc/**
+!demo/**
+!painel/**
+!testes/*.yaml
+**/__pycache__

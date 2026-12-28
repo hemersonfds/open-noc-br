@@ -1,0 +1,23 @@
+# O que funciona antes de qualquer configuração: a demonstração e a preparação.
+# Depois de "docker compose run --rm preparar", o .env passa a incluir também compose.noc.yml e compose.links.yml.
+services:
+  demo:
+    profiles: [demo]
+    image: open-noc-br-nucleo
+    build: {context: ., target: nucleo}
+    command: [python, -m, noc.servidor, --demo]
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment: {NOC_CONFIG: "${DEMO_CONFIG:-demo/noc.yaml}"}
+    ports: ["127.0.0.1:${DEMO_PORTA:-8088}:8080"]
+
+  preparar:
+    profiles: [preparar]
+    image: open-noc-br-nucleo
+    build: {context: ., target: nucleo}
+    command: [python, -m, noc.preparar]
+    network_mode: none
+    volumes: [".:/projeto"]

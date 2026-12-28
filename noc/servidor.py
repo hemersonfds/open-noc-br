@@ -1,0 +1,173 @@
+"""Serve o painel e a API, numa porta só. Rota que não está na tabela não existe: uma função nova nasce fechada até alguém pôr aqui.
+
+Uso: python -m noc.servidor [--demo]
+"""
+import argparse
+import gzip
+import hashlib
+import json
+import os
+import re
+import signal
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from . import config
+from .leitura import IPV4, Guardado, Leitor
+from .zabbix import ErroZabbix, Zabbix
+
+PAGINA = Path(__file__).resolve().parent.parent / "painel"
+TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain; charset=utf-8"}
+SEGURANCA = {
+    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+    "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
+
+
+class Aplicacao:
+    def __init__(self, cfg, zabbix, demo=False):
+        self.leitor, self.demo = Leitor(cfg, zabbix), demo
+        L = self.leitor
+        por_horas = lambda f, opcoes, s: {h: Guardado(lambda h=h: f(h), s) for h in opcoes}  # noqa: E731
+        self.rotas = {
+            "/api/visao": Guardado(L.visao, 15), "/api/links": Guardado(L.links, 15), "/api/velocidade": Guardado(L.velocidade, 60), "/api/navegacao": Guardado(L.navegacao, 30),
+            "/api/placar": Guardado(L.placar, 300, 3600), "/api/ping": Guardado(L.ping, 20), "/api/rotas": Guardado(L.rotas, 60, 3600), "/api/saude": Guardado(L.saude, 20),
+            "/api/links/historico": por_horas(L.links_historico, (1, 6, 24, 168), 60), "/api/velocidade/historico": por_horas(L.velocidade_historico, (24, 168, 720), 300),
+            "/api/ping/historico": por_horas(L.ping_historico, (1, 6), 60),
+        }
+        self.detalhes = {l["id"]: Guardado(lambda i=l["id"]: L.link_detalhe(i), 10) for l in cfg["links"]}
+        self.arquivos, versao = {}, hashlib.sha256()
+        for p in sorted(PAGINA.rglob("*")):
+            if p.is_file() and p.suffix in TIPOS:
+                self.arquivos["/" + p.relative_to(PAGINA).as_posix()] = dados = p.read_bytes()
+                versao.update(dados)
+        pagina = json.dumps(L.para_a_pagina(demo), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+        self.arquivos["/config.js"] = ("window.NOC_CONFIG=" + pagina + ";").encode()
+        versao.update(self.arquivos["/config.js"])
+        self.versao = versao.hexdigest()[:10]
+        self.arquivos["/index.html"] = self.arquivos["/index.html"].replace(b"{{V}}", self.versao.encode())
+        self.zip = {}
+
+    def api(self, caminho, consulta):
+        """(status, corpo, idade)"""
+        if caminho.startswith("/api/link/"):
+            guardado = self.detalhes.get(unquote(caminho[len("/api/link/"):]))
+        else:
+            guardado = self.rotas.get(caminho)
+            if isinstance(guardado, dict):
+                horas = (parse_qs(consulta).get("horas") or [""])[0]
+                if not horas.isascii() or not horas.isdigit() or int(horas) not in guardado:
+                    return 400, {"erro": "horas: use uma de " + ", ".join(map(str, guardado))}, 0
+                guardado = guardado[int(horas)]
+        if guardado is None:
+            return 404, {"erro": "não existe"}, 0
+        try:
+            valor, idade = guardado.pegar()
+            return 200, valor, idade
+        except ErroZabbix as e:
+            print("api %s: %s" % (caminho, IPV4.sub("[endereço]", str(e))), file=sys.stderr, flush=True)
+            return 503, {"erro": "Zabbix indisponível agora"}, 0
+
+
+class Pedido(BaseHTTPRequestHandler):
+    app = None
+    protocol_version, timeout, server_version, sys_version = "HTTP/1.1", 20, "noc", ""
+
+    def log_message(self, *_):
+        pass
+
+    def _enviar(self, status, corpo, tipo, extra=None, pronto=None):
+        cab = dict(SEGURANCA, **{"Content-Type": tipo, "Vary": "Accept-Encoding"}, **(extra or {}))
+        if len(corpo) > 1000 and "gzip" in self.headers.get("Accept-Encoding", "") and not tipo.startswith("image/png"):
+            corpo = pronto(corpo) if pronto else gzip.compress(corpo, 5)
+            cab["Content-Encoding"] = "gzip"
+        self.send_response(status)
+        for k, v in cab.items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(corpo)
+
+    def do_GET(self):
+        u = urlsplit(self.path)
+        try:
+            if u.path.startswith("/api/"):
+                status, valor, idade = self.app.api(u.path, u.query)
+                self._enviar(status, json.dumps(valor, ensure_ascii=False, separators=(",", ":")).encode(), "application/json", {"Cache-Control": "no-store", "X-Idade-S": str(int(idade))})
+                return
+            nome = "/index.html" if u.path == "/" else u.path
+            dados = self.app.arquivos.get(nome)
+            if dados is None:
+                self._enviar(404, b"nao existe", "text/plain; charset=utf-8", {"Cache-Control": "no-store"})
+                return
+            # so guarda para sempre o que foi pedido com a versao desta pagina
+            fixo = nome != "/index.html" and u.query == "v=" + self.app.versao
+
+            def pronto(corpo):
+                if nome not in self.app.zip:
+                    self.app.zip[nome] = gzip.compress(corpo, 9)
+                return self.app.zip[nome]
+            self._enviar(200, dados, TIPOS[Path(nome).suffix], {"Cache-Control": "public, max-age=31536000, immutable" if fixo else "no-cache"}, pronto)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            self.close_connection = True
+        except Exception as e:  # noqa: BLE001  um pedido ruim não derruba o servidor nem mostra detalhe para fora
+            print("erro em %s: %s: %s" % (u.path, type(e).__name__, IPV4.sub("[endereço]", str(e))), file=sys.stderr, flush=True)
+            self.close_connection = True
+            try:
+                self._enviar(500, b'{"erro":"falha interna"}', "application/json", {"Cache-Control": "no-store"})
+            except OSError:
+                pass
+
+    do_HEAD = do_GET
+
+
+class Servidor(ThreadingHTTPServer):
+    daemon_threads, request_queue_size = True, 64
+
+
+def esperar_token(caminho):
+    avisou = False
+    while True:
+        try:
+            t = caminho.read_text(encoding="ascii").strip()
+            if re.fullmatch(r"[0-9a-f]{64}", t):
+                return t
+        except OSError:
+            pass
+        if not avisou:
+            print("esperando o Zabbix ser preparado (na primeira vez leva alguns minutos)...", flush=True)
+            avisou = True
+        time.sleep(3)
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--demo", action="store_true", help="dados inventados, sem Zabbix")
+    a.add_argument("--porta", type=int, default=int(os.environ.get("NOC_PORTA_INTERNA", "8080")))
+    a.add_argument("--endereco", default="0.0.0.0")
+    o = a.parse_args()
+    try:
+        cfg = config.ler()
+    except config.ErroConfig as e:
+        sys.exit("Configuração: %s" % e)
+    if o.demo:
+        from .demo import ZabbixDemo
+        zabbix = ZabbixDemo(cfg)
+    else:
+        zabbix = Zabbix(os.environ.get("ZABBIX_API", "http://zabbix-web:8080/api_jsonrpc.php"), esperar_token(Path(os.environ.get("NOC_TOKEN", "/segredos/token"))))
+    Pedido.app = Aplicacao(cfg, zabbix, o.demo)
+    s = Servidor((o.endereco, o.porta), Pedido)
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=s.shutdown).start())
+    print("painel no ar na porta %d%s: %d link(s), %d destino(s)" % (o.porta, " (DEMONSTRAÇÃO, dados inventados)" if o.demo else "", len(cfg["links"]), len(cfg["destinos"])), flush=True)
+    try:
+        s.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

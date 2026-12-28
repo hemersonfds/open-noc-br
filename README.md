@@ -1,2 +1,102 @@
 # open-noc-br
-Painel de monitoramento de links de internet com Zabbix: um medidor por link, ping, velocidade, rotas e alertas. Instala com Docker a partir de um arquivo só.
+
+Um painel que mostra, ao vivo, como está cada link de internet que você tem: se está no ar, quanto demora, quanto perde, que velocidade entrega e por onde passa. Serve para dois links ou para sete, em casa ou na empresa.
+
+Vem com tudo: o Zabbix completo, um medidor separado para cada link, o painel e a configuração automática. Você só precisa do Docker e edita um arquivo só.
+
+![O painel com dados de demonstração](imagens/painel.png)
+
+## Ver funcionando agora
+
+Precisa do [Docker](https://docs.docker.com/get-docker/) com o Compose 2.23.1 ou mais novo. Dentro da pasta do projeto:
+
+```
+docker compose --profile demo up --build
+```
+
+Abra http://localhost:8088. São quatro links inventados, sem Zabbix e sem medir nada; a tela avisa que os dados são fictícios. Para sair, `Ctrl+C`.
+
+## Instalar de verdade
+
+```
+docker compose run --rm --build preparar
+```
+
+Isso cria o `noc.yaml` (a sua configuração) e o `.env` (senhas sorteadas no seu computador). Abra o `noc.yaml`, ponha os seus links e rode a mesma linha de novo. Depois:
+
+```
+docker compose up -d --build
+```
+
+Na primeira vez o Zabbix cria o banco de dados, o que leva de um a cinco minutos. O painel fica em http://localhost:8080 e o Zabbix em http://localhost:8081 (usuário `Admin`, senha em `ZABBIX_ADMIN_SENHA` no `.env`).
+
+**Atenção:** o exemplo mede tudo pela internet deste computador. Para medir cada link de verdade falta um passo, que é o coração do projeto: [fazer cada medidor sair só pelo link dele](docs/saida-por-link.md).
+
+## O que ele mede
+
+| O quê | De quanto em quanto tempo |
+|---|---|
+| Se o link está no ar, resposta e perda | 1 minuto |
+| Ping de 29 destinos (serviços do dia a dia e cidades do mundo) por cada link | 1 minuto |
+| Quanto uma página demora para começar a abrir, parte por parte | 1 minuto |
+| Velocidade de download e upload (depois que você [liga](docs/velocidade.md)) | 1 hora |
+| Por quais cidades cada link passa até cada destino | 1 vez por dia |
+| Se dois links estão saindo pelo mesmo lugar | 30 minutos |
+
+Tudo isso, inclusive os destinos, muda no `noc.yaml`.
+
+## Documentação
+
+- [Como a medição funciona e quando vira alerta](docs/metodologia.md)
+- [Instalação passo a passo e requisitos](docs/instalacao.md)
+- [Fazer cada link sair pelo lugar certo](docs/saida-por-link.md)
+- [Teste de velocidade: opções e limites](docs/velocidade.md)
+- [Segurança: o que fica aberto e o que não pode ficar](docs/seguranca.md)
+- [Cópia de segurança e atualização](docs/copias-e-atualizacao.md)
+- [Quando algo não funciona](docs/problemas.md)
+- [Contribuir, e a trava contra dados pessoais](docs/contribuir.md)
+
+## O que tem em cada pasta
+
+| Pasta | O que é |
+|---|---|
+| `noc/` | O programa: configuração, provisionamento do Zabbix, medições, API |
+| `painel/` | A página |
+| `demo/` | Configuração da demonstração |
+| `ferramentas/`, `.githooks/` | A trava contra dados pessoais |
+| `testes/` | Testes automáticos |
+
+## Limites conhecidos
+
+- No Docker Desktop (Windows e Mac) dá para ver a demonstração e medir a internet do computador, mas não separar os links nem ver as rotas. Para isso, use um Linux.
+- O teste de velocidade usa o Speedtest da Ookla, que é só para uso pessoal e não comercial, e nasce desligado até você aceitar os termos dela. Em empresa, use a [opção livre](docs/velocidade.md).
+- Não lê sinal de modem 4G ou 5G. Para o TP-Link NX620v, veja o [nx620v-suite](https://github.com/londresarthur/nx620v-suite).
+- Só IPv4.
+- A tela e os documentos estão em português.
+- O painel não tem senha. Ele nasce aberto só para o próprio computador; leia [segurança](docs/seguranca.md) antes de mudar isso.
+
+## O que ainda não foi testado
+
+O projeto é novo. Até aqui ele rodou em computador, máquinas virtuais e simulações. Falta provar:
+
+- **Servidor e roteador físicos, com links de operadora de verdade.** A separação dos links foi testada em máquinas virtuais, com provedores simulados.
+- **pfSense e OpenWrt.** Os roteadores testados foram OPNsense, MikroTik e Linux. No OPNsense, as regras foram gravadas direto na configuração, não clicadas na tela.
+- **Telegram com um bot de verdade.** O aviso e a volta ao normal foram testados contra um Telegram simulado.
+- **Placa ARM, como o Raspberry Pi.** O coletor e os testes automáticos rodaram em ARM só por emulação.
+- **Uso contínuo.** Ninguém deixou esta versão ligada por semanas.
+- **Firefox e Safari.** O painel só foi visto no Edge e no Chromium.
+
+Depois de instalar, faça a [conferência do cabo](docs/saida-por-link.md#3-conferir): ela mostra se uma queda aparece mesmo na sua rede. Testou algum destes? Conte numa [issue](../../issues), sem pôr seus endereços IP.
+
+## Licença
+
+Copyright (C) 2026 @hemersonfds
+
+Este projeto é software livre, sob a [GNU GPL versão 3](LICENSE) (`GPL-3.0-only`). Na prática:
+
+- Você pode usar, estudar, mudar e distribuir, inclusive em empresa.
+- Se distribuir o projeto, mudado ou não, entregue junto o código-fonte, sob esta mesma licença, e mantenha os avisos de autoria.
+- Usar só para você ou dentro da sua empresa não obriga a publicar nada.
+- Não há garantia nenhuma.
+
+Isto é um resumo; o que vale é o texto da licença. Os programas que o projeto usa têm as licenças deles, listadas em [TERCEIROS.md](TERCEIROS.md).

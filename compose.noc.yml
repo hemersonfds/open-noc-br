@@ -1,0 +1,86 @@
+# O NOC de verdade: banco, Zabbix e painel. Os proxies e coletores de cada link ficam em compose.links.yml, gerado do noc.yaml.
+# Rede "interna": sem saída para a internet; é onde os serviços conversam. "frente": só para publicar as duas telas neste computador.
+# Rede "saida": a internet deste computador, usada pelos links com saída "comum".
+x-comum: &comum
+  restart: unless-stopped
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+
+x-banco: &banco
+  POSTGRES_USER: zabbix
+  POSTGRES_DB: zabbix
+  POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?rode antes: docker compose run --rm preparar}"
+
+services:
+  postgres:
+    <<: *comum
+    image: postgres:17.12-alpine3.25
+    environment: *banco
+    volumes: ["banco:/var/lib/postgresql/data"]
+    networks: [interna]
+    shm_size: 128m
+    healthcheck: {test: [CMD-SHELL, "pg_isready -U zabbix -d zabbix"], interval: 5s, timeout: 5s, retries: 30}
+
+  zabbix-server:
+    <<: *comum
+    image: zabbix/zabbix-server-pgsql:alpine-7.0.33
+    environment:
+      <<: *banco
+      DB_SERVER_HOST: postgres
+      ZBX_CACHESIZE: 64M
+      ZBX_STARTPINGERS: "1"
+    init: true
+    networks: [interna]
+    depends_on: {postgres: {condition: service_healthy}}
+
+  zabbix-web:
+    <<: *comum
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0.33
+    environment:
+      <<: *banco
+      DB_SERVER_HOST: postgres
+      ZBX_SERVER_HOST: zabbix-server
+      ZBX_SERVER_NAME: NOC
+      PHP_TZ: "${FUSO}"
+    networks: [interna, frente]
+    ports: ["${ZABBIX_PORTA}:8080"]
+    depends_on: {postgres: {condition: service_healthy}, zabbix-server: {condition: service_started}}
+
+  # Roda uma vez a cada "up" e termina: deixa o Zabbix como o noc.yaml descreve.
+  provisionar:
+    image: open-noc-br-nucleo
+    build: {context: ., target: nucleo}
+    command: [python, -m, noc.provisionar]
+    restart: on-failure:5
+    environment:
+      NOC_CONFIG: /noc.yaml
+      NOC_VERSAO: "${NOC_VERSAO}"
+      ZABBIX_ADMIN_SENHA: "${ZABBIX_ADMIN_SENHA}"
+      TELEGRAM_TOKEN: "${TELEGRAM_TOKEN:-}"
+      TELEGRAM_CHAT: "${TELEGRAM_CHAT:-}"
+    volumes: ["./noc.yaml:/noc.yaml:ro", "segredos:/segredos"]
+    networks: [interna]
+    depends_on: {zabbix-web: {condition: service_started}}
+
+  painel:
+    <<: *comum
+    image: open-noc-br-nucleo
+    build: {context: ., target: nucleo}
+    command: [python, -m, noc.servidor]
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment: {NOC_CONFIG: /noc.yaml, NOC_VERSAO: "${NOC_VERSAO}"}
+    volumes: ["./noc.yaml:/noc.yaml:ro", "segredos:/segredos:ro"]
+    networks: [interna, frente]
+    ports: ["${PAINEL_PORTA}:8080"]
+
+networks:
+  interna: {internal: true}
+  frente: {}
+  saida: {}
+
+volumes:
+  banco: {}
+  segredos: {}

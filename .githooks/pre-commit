@@ -1,0 +1,7 @@
+#!/bin/sh
+# Ligue com: git config core.hooksPath .githooks
+for p in python3 python py; do
+  if "$p" -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1; then exec "$p" ferramentas/trava.py --commit; fi
+done
+echo "trava: preciso do Python 3.9 ou mais novo para conferir o commit; nada foi gravado" >&2
+exit 1

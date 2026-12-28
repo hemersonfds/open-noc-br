@@ -1,0 +1,27 @@
+name: conferir
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  trava:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: python3 ferramentas/trava.py --historico
+        env:
+          # opcional: um segredo do repositório com os termos proibidos, um por linha
+          NOC_TERMOS_TEXTO: ${{ secrets.TERMOS_PROIBIDOS }}
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with: {persist-credentials: false}
+      - run: python3 -m venv .venv && .venv/bin/pip install -q pyyaml==6.0.3 tzdata==2026.6
+      - run: .venv/bin/python -m unittest discover -s testes -p "testa_*.py"
+      - run: for f in painel/*.js; do node --check "$f"; done
+      - run: docker compose run --rm --build preparar && docker compose config -q
+      - run: docker compose --profile demo up -d --build demo
+      - run: curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8088/api/links
