@@ -71,6 +71,14 @@ def termos():
     return [simples(x.strip()) for x in texto.splitlines() if len(x.strip()) >= 3 and not x.startswith("#")]
 
 
+def batem(texto, proibidos):
+    """Os números dos termos achados no texto. A linha "+palavra" da lista libera só aquela palavra inteira, mesmo que contenha um termo."""
+    s = simples(texto)
+    for livre in (p[1:] for p in proibidos if p.startswith("+")):
+        s = re.sub(r"(?<![a-z0-9])%s(?![a-z0-9])" % re.escape(livre), " ", s)
+    return [n for n, p in enumerate(proibidos, 1) if not p.startswith("+") and p in s]
+
+
 def liberados():
     """Valores exatos que parecem segredo e não são, cada um com o motivo ao lado."""
     p = AQUI / "trava-liberados.txt"
@@ -101,8 +109,7 @@ def achados(linha, proibidos=(), livres=frozenset()):
         r += [nome for m in regra.finditer(linha) if m[0].lower() not in livres]
     r += ["senha ou token escrito" for m in SENHA.finditer(linha) if not SENHA_LIVRE.search(m[2]) and m[2].lower() not in livres and re.search(r"\d", m[2])]
     if proibidos:
-        s = simples(linha)
-        r += ["termo proibido nº %d da sua lista" % n for n, t in enumerate(proibidos, 1) if t in s]
+        r += ["termo proibido nº %d da sua lista" % n for n in batem(linha, proibidos)]
     return sorted(set(r))
 
 
@@ -114,8 +121,7 @@ def do_arquivo(nome, dados, proibidos, livres):
         if b"Exif\0\0" in dados[:200000] or b"eXIf" in dados[:200000]:
             r.append((nome, 0, "imagem com dados da câmera ou do lugar"))
         dados = b"\n".join(re.findall(rb"[\x20-\x7e]{6,}", dados)) if proibidos else b""
-        t = simples(dados.decode("ascii", "replace"))
-        return r + [(nome, 0, "termo proibido nº %d da sua lista" % n) for n, p in enumerate(proibidos, 1) if len(p) >= 5 and p in t]
+        return r + [(nome, 0, "termo proibido nº %d da sua lista" % n) for n in batem(dados.decode("ascii", "replace"), proibidos) if len(proibidos[n - 1]) >= 5]
     for n, linha in enumerate(dados.decode("utf-8", "replace").splitlines(), 1):
         r += [(nome, n, x) for x in achados(linha, proibidos, livres)]
     return r
@@ -145,7 +151,7 @@ def main():
             lidos += 1
         for quem in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
             m = re.search(r"(.*) <(.*)>", git("var", quem))
-            if m and (autor_ruim(m[2]) or any(t in simples(m[1]) for t in proibidos)):
+            if m and (autor_ruim(m[2]) or batem(m[1], proibidos)):
                 r.append(("autor do commit", 0, "e-mail ou nome pessoal: use o endereço noreply da sua conta do GitHub (docs/contribuir.md)"))
     else:
         for nome in git("ls-files", "-co", "--exclude-standard", "-z").split("\0")[:-1]:
@@ -169,7 +175,7 @@ def main():
                     r += [("%s, %s" % (onde, arquivo), 0, x) for x in achados(linha[1:] if linha.startswith("+") else linha, proibidos, livres)]
     for nome, n, tipo in sorted(set(r)):
         print("%s%s: %s" % (nome, ":%d" % n if n else "", tipo))
-    lista = "%d termo(s) seus" % len(proibidos) if proibidos else "SEM lista de termos seus (leia docs/contribuir.md)"
+    lista = "%d termo(s) seus" % sum(not p.startswith("+") for p in proibidos) if proibidos else "SEM lista de termos seus (leia docs/contribuir.md)"
     print("trava: %s, %s" % ("%d problema(s)" % len(set(r)) if r else "nada encontrado", ("%d arquivo(s), " % lidos if lidos else "") + lista))
     sys.exit(1 if r else 0)
 

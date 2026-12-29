@@ -39,6 +39,13 @@ class Trava(unittest.TestCase):
             with self.subTest(caso=c):
                 self.assertEqual([], trava.achados(c, ["minhaempresa"]))
 
+    def test_palavra_liberada_na_lista(self):
+        lista = ["fulana", "+fulanadev"]
+        for certo in ("github.com/fulanadev/projeto", "io.github.fulanadev.app", "@FulanaDev"):
+            self.assertEqual([], trava.batem(certo, lista), certo)
+        for errado in ("fulana", "fulanadevsouza", "fulana/fulanadev", "xfulanadev"):
+            self.assertEqual([1], trava.batem(errado, lista), errado)
+
     def test_arquivos(self):
         for n in (".env", ".env.local", "noc.yaml", "compose.links.yml", "copia/banco.sql", "noc.copia", "a/id_ed25519", "x.pem", "captura.pcap"):
             self.assertTrue(trava.do_arquivo(n, b"", [], set()), n)

@@ -12,7 +12,7 @@ git config core.hooksPath .githooks
 
 A cada commit ela recusa endereço IP que não seja de documentação, endereço MAC, e-mail, senha, chave, token, foto com localização e arquivos como `.env`. Ela diz onde está, nunca o que achou.
 
-**Seus próprios termos.** Seu domínio, seu nome, o nome dos seus servidores: ponha um por linha em `.noc-termos-proibidos.txt`, na sua pasta pessoal, fora do projeto. Para outro lugar, `git config noc.termos CAMINHO`.
+**Seus próprios termos.** Seu domínio, seu nome, o nome dos seus servidores: ponha um por linha em `.noc-termos-proibidos.txt`, na sua pasta pessoal, fora do projeto. Se uma palavra pública contém um termo seu, como o nome da sua conta, libere só ela com um `+` na frente: `+minhaconta`. Para outro lugar, `git config noc.termos CAMINHO`.
 
 **Seu e-mail.** Todo commit leva um e-mail para sempre, visível a qualquer um. O GitHub dá um endereço que não revela o seu, em *Settings, Emails, Keep my email addresses private*:
 
