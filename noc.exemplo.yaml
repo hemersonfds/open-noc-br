@@ -118,7 +118,7 @@ destinos:
 #
 # aparelhos:                      # o mapa da rede; "liga_em" é o id de quem está acima
 #   - {id: switch, nome: Switch, tipo: switch, endereco: 192.0.2.3}
-#   - {id: sala, nome: Wi-Fi da sala, tipo: wifi, endereco: 192.0.2.4, liga_em: switch}
+#   - {id: wifi1, nome: Wi-Fi 1, tipo: wifi, endereco: 192.0.2.4, liga_em: switch}
 #
 # proxmox: {endereco: 192.0.2.10}
 # nobreak: {endereco: 192.0.2.10, ups: ups}

@@ -67,8 +67,8 @@ Conexão PPPoE costuma ter duas placas, a física e a `pppoe`. Use a `pppoe`: é
 aparelhos:
   - {id: modem, nome: Modem da fibra, tipo: modem, endereco: 192.0.2.2, liga_em: fibra}
   - {id: switch, nome: Switch, tipo: switch, endereco: 192.0.2.3, por: 1 Gbps}
-  - {id: sala, nome: Wi-Fi da sala, tipo: wifi, endereco: 192.0.2.4, liga_em: switch, por: 1 Gbps}
-  - {id: quintal, nome: Wi-Fi do quintal, tipo: wifi, endereco: 192.0.2.5, liga_em: sala, sem_fio: true}
+  - {id: wifi1, nome: Wi-Fi 1, tipo: wifi, endereco: 192.0.2.4, liga_em: switch, por: 1 Gbps}
+  - {id: wifi2, nome: Wi-Fi 2, tipo: wifi, endereco: 192.0.2.5, liga_em: wifi1, sem_fio: true}
 ```
 
 - `liga_em` é o `id` de quem está acima: outro aparelho, um link (é o caso do modem) ou `roteador`. Sem ele, o aparelho liga no roteador.
