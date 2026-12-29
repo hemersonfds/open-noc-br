@@ -14,9 +14,13 @@ O painel nasce aberto só para o próprio computador. Escolha um caminho:
 
 O que cada um expõe está em [segurança](seguranca.md#abrir-o-painel).
 
-## Montar o APK
+## Baixar pronto
 
-O projeto não distribui o APK pronto: você monta o seu, e só confia em si mesmo. Precisa do Docker, de uns 2 GB de disco e de alguns minutos.
+O APK está na [página de versões](https://github.com/hemersonfds/open-noc-br/releases), com o SHA-256 dele ao lado. Baixe só dali: um APK vindo de outro lugar pode ter sido alterado. Depois siga para [instalar](#instalar).
+
+## Ou montar o seu
+
+Para não depender da assinatura de ninguém, ou para mudar o aplicativo. Precisa do Docker, de uns 2 GB de disco e de alguns minutos. O que você montar não atualiza o baixado pronto, nem o contrário: a assinatura é outra, e é preciso desinstalar um para pôr o outro.
 
 O kit do Android é do Google e tem [licença própria](https://developer.android.com/studio/terms). Se você a aceita:
 
@@ -44,7 +48,7 @@ O arquivo sai em `android/saida/`.
 
 ## Instalar
 
-Mande o APK para o celular (cabo, nuvem, mensagem) e toque nele. O Android pede para liberar a instalação por aquele aplicativo, porque ele não veio da loja. O Play Protect também pode avisar que não conhece quem fez.
+Baixe o APK no próprio celular, ou mande-o para lá, e toque nele. O Android pede para liberar a instalação por aquele aplicativo, porque ele não veio da loja. O Play Protect também pode avisar que não conhece quem fez.
 
 Na primeira vez, escreva o endereço do NOC. Daí em diante ele abre direto.
 

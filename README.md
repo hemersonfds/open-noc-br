@@ -57,7 +57,7 @@ E, se você tiver os equipamentos, os [módulos opcionais](docs/modulos.md): tr�
 
 Também desligados de fábrica: um [bot do Telegram](docs/bot.md) que acrescenta e tira destinos do ping, só para quem você autorizar, e o looking glass, que mede na hora o ping e a rota de um endereço por cada link.
 
-Para abrir o painel pelo ícone na tela do celular, há um [aplicativo para Android](docs/aplicativo.md), que você mesmo monta.
+Para abrir o painel pelo ícone na tela do celular, há um [aplicativo para Android](docs/aplicativo.md), para baixar pronto ou montar você mesmo.
 
 Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 

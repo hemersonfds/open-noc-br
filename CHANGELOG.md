@@ -8,7 +8,7 @@ A versão mais nova vem primeiro. O zero na frente do número avisa que o projet
 
 **Novo**
 
-- [Aplicativo para Android](docs/aplicativo.md): o painel pelo ícone na tela do celular. Você mesmo monta o APK.
+- [Aplicativo para Android](docs/aplicativo.md): o painel pelo ícone na tela do celular. Baixe o APK pronto na [página de versões](https://github.com/hemersonfds/open-noc-br/releases) ou monte o seu.
 
 **Corrigido**
 
