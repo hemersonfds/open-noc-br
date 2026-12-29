@@ -68,6 +68,12 @@ Os modelos `NOC - Link de internet` e `NOC - Destino do ping` pertencem ao proje
 4. Repita os passos 5 e 6.
 5. Para testar sem esperar um problema: na tela do Zabbix, *Alerts, Media types*, linha *Telegram*, *Test*.
 
+**Resumo da velocidade.** Em `telegram`, no `noc.yaml`, `resumo_velocidade: ["08:00", "20:00"]` manda a velocidade de cada link nessas horas; `"sempre"` manda depois de cada rodada de testes. Precisa do teste de velocidade ligado. Para ver uma agora:
+
+```
+docker compose exec resumo python -m noc.resumo --uma-vez
+```
+
 Só com o Telegram ligado o servidor do Zabbix ganha acesso à internet.
 
 ## Desinstalar

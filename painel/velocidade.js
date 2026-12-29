@@ -176,7 +176,7 @@
         const list = (params || []).filter(i => i && m.links[i.seriesIndex]);
         if (!list.length) return "";
         if (hourView) {
-          return "<b>" + esc(list[0].axisValue) + " h</b> <small>(horário de Brasília)</small><br>" + list.map(i => {
+          return "<b>" + esc(list[0].axisValue) + " h</b> <small>(hora local)</small><br>" + list.map(i => {
             const cell = m.links[i.seriesIndex].byHour[i.dataIndex];
             return tipRow(i.marker, i.seriesName, cell && cell.median !== null ? "<b>" + valueText(m, cell.median) + "</b> <small>(" + plural(cell.count, "teste", "testes") + ")</small>" : "sem teste");
           }).join("<br>");

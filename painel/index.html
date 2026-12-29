@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex">
   <title>NOC</title>
+  <script src="/idioma.js?v={{V}}"></script>
   <link rel="icon" href="/icone.svg?v={{V}}">
   <link rel="stylesheet" href="/estilo.css?v={{V}}">
 </head>
@@ -23,6 +24,8 @@
     <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></symbol>
     <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 4H5v16h14V4h-4"/><path d="M9 2.5h6v3H9z"/><path d="M8.5 13l2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-lang" viewBox="0 0 24 24"><path d="M3 6h10M8 4v2M11 6c-1 4-4 7-8 8.5M5 9c1.5 2.5 3.5 4 6 5"/><path d="M12 20l4-10 4 10M13.5 17h5"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   </svg>
 
@@ -33,10 +36,12 @@
     <button type="button" class="side-item" data-act="go" data-go="icmp"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ping"/></svg></span><span class="sl">Ping</span></button>
     <button type="button" class="side-item" data-act="go" data-go="incidentes"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell"/></svg></span><span class="sl">Alertas</span></button>
     <button type="button" class="side-item" data-act="go" data-go="infra"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server"/></svg></span><span class="sl">Monitoramento</span></button>
+    <a class="side-item" href="/auditoria.html"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sl">Auditoria</span></a>
     <hr class="side-sep">
     <button type="button" class="side-item" data-act="refresh" title="Atualizar agora (r)"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"/></svg></span><span class="sl">Atualizar agora</span></button>
     <button type="button" class="side-item" data-act="theme" title="Alternar aparência"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"/></svg></span><span class="sl" id="sideThemeLabel">Aparência: Claro</span></button>
     <button type="button" class="side-item" data-act="tv" title="Modo TV (t)"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tv"/></svg></span><span class="sl">Abrir modo TV</span></button>
+    <button type="button" class="side-item" data-act="idioma" data-sem-traducao title="Mudar o idioma / Change language"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lang"/></svg></span><span class="sl" data-idioma-nome>English</span></button>
   </nav>
 
   <aside id="quick" class="sidebar side-right" aria-label="Painel rápido">
@@ -81,6 +86,7 @@
       <button type="button" id="livePill" class="pill" data-level="live" data-act="pause" title="Atualização automática"><i aria-hidden="true"></i><span id="liveText">Conectando</span><b id="liveCount"></b></button>
       <button type="button" class="icon" data-act="refresh" title="Atualizar agora (r)" aria-label="Atualizar agora">↻</button>
       <button type="button" class="icon wide" data-act="theme" title="Alternar aparência"><span id="themeLabel">Claro</span></button>
+      <button type="button" class="icon" data-act="idioma" data-sem-traducao title="Mudar o idioma / Change language"><span data-idioma-sigla>EN</span></button>
       <button type="button" class="icon" id="tvButton" data-act="tv" title="Modo TV (t)" aria-pressed="false">TV</button>
       <button type="button" class="icon" data-act="help" title="Atalhos (?)" aria-label="Atalhos do teclado">?</button>
       <span class="clock" id="clock" aria-hidden="true">--:--:--</span>
@@ -133,7 +139,7 @@
     </section>
 
     <section id="wan" class="scene" aria-labelledby="h-wan">
-      <div class="section-head"><div><small>CONEXÃO COM A INTERNET</small><h2 id="h-wan">Internet</h2><p>Como está cada link, a velocidade em relação ao contratado e quanto tempo ficou no ar. Toque em um link para ver o diagnóstico.</p></div><span class="state-tag" id="wanState">Consultando</span></div>
+      <div class="section-head"><div><small>CONEXÃO COM A INTERNET</small><h2 id="h-wan">Internet</h2><p>Como está cada link, a velocidade em relação ao contratado e quanto tempo ficou no ar. Toque em um link para ver o diagnóstico.</p></div><a class="chip" href="/auditoria.html">O link entrega o que prometeu?</a><span class="state-tag" id="wanState">Consultando</span></div>
       <div id="wanCards" class="wan-grid"><div class="skeleton card"></div><div class="skeleton card"></div><div class="skeleton card"></div></div>
       <article class="panel wan-chart">
         <div class="panel-head">
@@ -205,15 +211,13 @@
           <div class="chart-box"><div id="icmpDestChart" class="chart" role="img" aria-label="Ping de um destino em cada link"></div><p id="icmpDestEmpty" class="empty overlay" hidden></p></div>
         </article>
       </div>
-      <article class="panel mundo-panel" id="mundoPanel">
+      <article class="panel mundo-panel" id="mundoPanel" aria-labelledby="mundoTitulo">
         <div class="panel-head">
-          <div><small>ONDE FICAM OS DESTINOS</small><h3>Ping médio de cada link, por lugar</h3></div>
-          <div class="tools"><span class="state-tag" id="mundoState">Consultando</span><div class="seg" id="mundoZoom" role="group" aria-label="Zoom do mapa"></div><div class="seg" id="mundoRange" role="group" aria-label="Período"></div></div>
+          <div><small>ONDE FICAM OS DESTINOS</small><h3 id="mundoTitulo">Caminhos do mundo</h3></div>
+          <div class="tools"><span class="state-tag" id="mundoState">Consultando</span><div class="seg" id="mundoAbas" role="group" aria-label="Forma de ver o mapa"></div></div>
         </div>
-        <div class="chart-box mundo-box"><div id="mundoChart" class="chart" role="img" aria-label="Mapa-múndi com os lugares dos destinos do ping. Ao passar o mouse ou tocar num lugar aparece a média do ping de cada link. Os mesmos dados estão na lista abaixo do mapa."></div><p id="mundoEmpty" class="empty overlay" hidden></p></div>
+        <div id="mundoCorpo" class="mundo-corpo"></div>
         <p class="note" id="mundoUnplaced" hidden></p>
-        <p class="note" id="mundoNote"></p>
-        <details class="mundo-lista" id="mundoLista" hidden><summary>Ver os lugares em lista</summary><div id="mundoListaBody" class="table-wrap"></div></details>
       </article>
     </section>
 
@@ -287,6 +291,7 @@
   <script src="/graficos.js?v={{V}}"></script>
   <script src="/gaveta.js?v={{V}}"></script>
   <script src="/ping.js?v={{V}}"></script>
+  <script src="/mapa.js?v={{V}}"></script>
   <script src="/mundo.js?v={{V}}"></script>
   <script src="/velocidade.js?v={{V}}"></script>
   <script src="/servicos.js?v={{V}}"></script>

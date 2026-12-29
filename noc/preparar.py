@@ -48,6 +48,18 @@ def compose(cfg):
             "environment": {"NOC_SAL": "${NOC_SAL}", "NOC_CONFIG": "/noc.yaml", "NOC_VERSAO": "${NOC_VERSAO}"}, "volumes": ["./noc.yaml:/noc.yaml:ro"],
             "depends_on": {"proxy-" + i: {"condition": "service_started", "restart": True}}}
         volumes["proxy-" + i] = {}
+    if cfg["copia"]["ligada"]:
+        servicos["copia"] = {
+            "image": "open-noc-br-copia", "build": {"context": ".", "target": "copia"}, "restart": "unless-stopped", "init": True, "command": ["python", "-m", "noc.copia"],
+            "networks": {"interna": {}}, "read_only": True, "tmpfs": ["/tmp"], "cap_drop": ["ALL"], "cap_add": ["DAC_OVERRIDE", "CHOWN", "FOWNER"],
+            "environment": {"PGPASSWORD": "${POSTGRES_PASSWORD}", "NOC_CONFIG": "/noc.yaml", "NOC_VERSAO": "${NOC_VERSAO}"},
+            "volumes": ["./noc.yaml:/noc.yaml:ro", "./copias:/copias"], "depends_on": {"postgres": {"condition": "service_healthy"}}}
+    if cfg["telegram"]["ligado"] and cfg["telegram"]["resumo_velocidade"] and m["velocidade_a_cada"]:
+        servicos["resumo"] = {
+            "image": "open-noc-br-nucleo", "build": {"context": ".", "target": "nucleo"}, "restart": "unless-stopped", "init": True, "command": ["python", "-m", "noc.resumo"],
+            "networks": {"interna": {}, "saida": {}}, "user": "1000:1000", "read_only": True, "cap_drop": ["ALL"],
+            "environment": {"TELEGRAM_TOKEN": "${TELEGRAM_TOKEN:-}", "TELEGRAM_CHAT": "${TELEGRAM_CHAT:-}", "NOC_CONFIG": "/noc.yaml", "NOC_VERSAO": "${NOC_VERSAO}"},
+            "volumes": ["./noc.yaml:/noc.yaml:ro"], "depends_on": {"painel": {"condition": "service_started"}}}
     log = {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}}
     for s in servicos.values():
         s["logging"] = log
@@ -107,8 +119,17 @@ def main():
     e = RAIZ / ".env"
     texto, falta_telegram = env(cfg, e.read_text(encoding="utf-8") if e.exists() else "", hashlib.sha256(arq.read_bytes()).hexdigest()[:12])
     links = compose(cfg)
+    copias = RAIZ / "copias"
+    if not copias.exists():          # senão o Docker cria, e a pasta fica do root
+        copias.mkdir(mode=0o700)
+        try:
+            os.chown(copias, RAIZ.stat().st_uid, RAIZ.stat().st_gid)
+        except (OSError, AttributeError):
+            pass
     gravar(e, texto, 0o600)
     gravar(RAIZ / "compose.links.yml", links, 0o644)
+    if cfg["telegram"]["resumo_velocidade"] and not (cfg["telegram"]["ligado"] and cfg["medicao"]["velocidade_a_cada"]):
+        print("aviso: resumo_velocidade precisa do Telegram ligado e do teste de velocidade ligado; por enquanto não será enviado.")
     comuns = [l["nome"] for l in cfg["links"] if l["saida"]["tipo"] == "comum"]
     print("pronto: %d link(s), %d destino(s). Senhas no arquivo .env (não mostro aqui)." % (len(cfg["links"]), len(cfg["destinos"])))
     if len(comuns) > 1:

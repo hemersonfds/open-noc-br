@@ -22,3 +22,7 @@ RUN set -e; case "$PROGRAMA-$(uname -m)" in \
       nenhum-*) exit 0 ;; \
       *) echo "sem programa de velocidade para $PROGRAMA em $(uname -m)"; exit 1 ;; esac; \
     wget -qO /tmp/v.tgz "$u"; echo "$s  /tmp/v.tgz" | sha256sum -c -; tar -xzf /tmp/v.tgz -C /usr/local/bin "$n"; chown root:root "/usr/local/bin/$n"; rm /tmp/v.tgz
+
+# Só ela conhece a senha do banco: faz a cópia de segurança diária.
+FROM nucleo AS copia
+RUN apk add --no-cache postgresql17-client

@@ -2,7 +2,9 @@
 import json
 import re
 import sys
+import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -10,7 +12,7 @@ import yaml
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
-from noc import coletor, config as C, contas, leitura, preparar, provisionar, rotas  # noqa: E402
+from noc import auditoria, coletor, config as C, contas, copia, leitura, preparar, provisionar, resumo, rotas  # noqa: E402
 from noc.demo import ZabbixDemo  # noqa: E402
 from noc.leitura import Leitor  # noqa: E402
 
@@ -34,7 +36,7 @@ class Configuracao(unittest.TestCase):
         casos = [
             {"links": []}, {"links": [{"id": "a", "nome": "A"}, {"id": "a", "nome": "B"}]}, {"links": [{"id": "a", "nome": "A"}, {"id": "b", "nome": "Link A"}]},
             {"links": [{"id": "../x", "nome": "A"}]}, {"links": rede("192.0.2.11")}, {"links": rede("192.0.2.1"), "rede": REDE}, {"links": rede("198.51.100.1"), "rede": REDE},
-            {"medicao": {"velocidade_a_cada": 5}}, {"medicao": {"programa_velocidade": "outro"}}, {"medicao": {"aceito_os_termos_da_ookla": "sim"}}, {"medicao": {"servidor_velocidade": "ftp://x"}}, {"palavra_errada": 1},
+            {"medicao": {"velocidade_a_cada": 5}}, {"medicao": {"programa_velocidade": "outro"}}, {"medicao": {"aceito_os_termos_da_ookla": "sim"}}, {"medicao": {"servidor_velocidade": "ftp://x"}}, {"palavra_errada": 1}, {"copia": {"as": "25:00"}}, {"copia": {"guardar": 0}}, {"telegram": {"resumo_velocidade": "20:00"}}, {"links": [{"id": "a", "nome": "A", "tecnologia": "adsl"}]},
             {"destinos": [{"nome": "x", "endereco": "a b; rm"}]}]
         for c in casos:
             with self.subTest(caso=c), self.assertRaises(C.ErroConfig):
@@ -49,12 +51,36 @@ class Configuracao(unittest.TestCase):
         self.assertTrue(C.validar(yaml.safe_load((RAIZ / "noc.exemplo.yaml").read_text(encoding="utf-8")))["medicao"]["falta_aceite"])   # o exemplo não aceita por ninguém
 
 
+    def test_lugar_pelo_nome(self):
+        for nome, lugar in (("Servidor São Paulo 2", "sao-paulo"), ("IX Foz do Iguaçu", "foz-do-iguacu"), ("Miami", "miami"), ("Santos - servidor 1", "santos"),
+                            ("Santos Telecom", None), ("Banco do Brasil", None), ("Google", None)):
+            self.assertEqual(lugar, C.lugar_pelo_nome(nome), nome)
+        d = C.validar(exemplo(destinos=[{"nome": "Servidor Recife", "endereco": "a.example.com", "lugar": "nenhum"}, {"nome": "Outro Recife", "endereco": "b.example.com"}]))["destinos"]
+        self.assertEqual([None, "recife"], [x["lugar"] for x in d])
+
+    def test_hora_sem_aspas(self):          # o YAML lê 20:00 como 1200
+        cfg = C.validar(yaml.safe_load("links: [{id: a, nome: A}]\ndestinos: [{nome: x, endereco: x.example.com}]\ncopia: {as: 20:00}\ntelegram: {resumo_velocidade: [20:00, '08:00']}\n"))
+        self.assertEqual(("20:00", ["08:00", "20:00"]), (cfg["copia"]["as"], cfg["telegram"]["resumo_velocidade"]))
+
+
 class Preparar(unittest.TestCase):
+    def test_copia_e_resumo_so_quando_pedidos(self):
+        livre = {"programa_velocidade": "librespeed"}
+        servicos = lambda **t: set(yaml.safe_load(preparar.compose(C.validar(exemplo(**t))))["services"])  # noqa: E731
+        self.assertNotIn("copia", servicos(copia={"ligada": False}))
+        ligado = {"ligado": True, "resumo_velocidade": "sempre"}
+        self.assertIn("resumo", servicos(telegram=ligado, medicao=livre))
+        self.assertNotIn("resumo", servicos(telegram=dict(ligado, ligado=False), medicao=livre))
+        self.assertNotIn("resumo", servicos(telegram=ligado, medicao={"velocidade_a_cada": 0}))
+        d = yaml.safe_load(preparar.compose(C.validar(exemplo(telegram=ligado, medicao=livre))))["services"]
+        self.assertEqual({"interna"}, set(d["copia"]["networks"]))                   # quem tem a senha do banco não tem internet
+        self.assertNotIn("PGPASSWORD", d["resumo"]["environment"])
+
     def test_um_proxy_e_um_coletor_por_link(self):
         for n in (1, 7, 20):
             cfg = C.validar(exemplo(links=[{"id": "l%d" % i, "nome": "L%d" % i, "saida": {"tipo": "rede", "ip": "192.0.2.%d" % (10 + i)}} for i in range(n)], rede=REDE))
             d = yaml.safe_load(preparar.compose(cfg))
-            self.assertEqual(2 * n, len(d["services"]))
+            self.assertEqual(2 * n + 1, len(d["services"]))          # mais a cópia do banco
             for i in range(n):
                 self.assertEqual("service:proxy-l%d" % i, d["services"]["coletor-l%d" % i]["network_mode"])
                 # nenhuma outra saída: só a rede interna, que não tem internet, e a do link
@@ -191,9 +217,104 @@ class Painel(unittest.TestCase):
         for n in ("dois", "sete"):
             cfg = C.ler(RAIZ / ("testes/%s-links.yaml" % n))
             L = Leitor(cfg, ZabbixDemo(cfg))
-            for f in (L.visao, L.links, L.velocidade, L.navegacao, L.ping, L.rotas, L.saude):
+            for f in (L.visao, L.links, L.velocidade, L.navegacao, L.ping, L.rotas, L.saude, L.auditoria):
                 self.assertNotRegex(json.dumps(f(), ensure_ascii=False), rotas.IPV4, f.__name__)
             self.assertEqual(len(cfg["links"]), len(L.links()["links"]))
+
+
+class Auditoria(unittest.TestCase):
+    def test_contas(self):
+        v = auditoria.velocidade([39.0] + [100.0] * 9, 100)
+        self.assertEqual((90.0, "nao_cumpre", 93.9, "cumpre"), (v["instantanea_pct"], v["instantanea"], v["media_pct"], v["media"]))
+        self.assertEqual(("sem_meta", "sem_dados"), (auditoria.velocidade([5.0], None)["media"], auditoria.velocidade([], 100)["media"]))
+        self.assertEqual("cumpre", auditoria.limite([80.0] * 95 + [81.0] * 5, 80)["situacao"])
+        self.assertEqual("nao_cumpre", auditoria.limite([80.0] * 94 + [81.0] * 6, 80)["situacao"])
+        a = auditoria.no_ar([0, 1, 1, 0, 0, 1])
+        self.assertEqual((3, 2, 50.0), (a["fora"], a["quedas"], a["pct"]))
+        self.assertEqual("sem_dados", auditoria.no_ar([])["situacao"])
+
+    def test_horario_e_manutencao(self):
+        base = int(datetime(2026, 1, 15, 0, 30, tzinfo=timezone.utc).timestamp())
+        pontos = [(base + h * 3600, h) for h in range(24)]
+        self.assertEqual(list(range(10, 22)), auditoria.recortar(pontos, 0, timezone.utc))
+        self.assertEqual([h for h in range(24) if h not in (5, 6)], [v for _, v in auditoria.descontar(pontos, [(base + 5 * 3600, base + 7 * 3600)])])
+
+    def test_quando_nao_julga(self):
+        def nota(ping_teste=5.0, **t):
+            l = C.validar(exemplo(links=[dict({"id": "a", "nome": "A", "contratado": {"download": 100, "upload": 50}}, **t)]))["links"][0]
+            s = {k: [(1000, v)] for k, v in (("download", 90.0), ("upload", 45.0), ("jitter", 1.0), ("ping", 100.0), ("perda", 0.0), ("no_ar", 1), ("ping_teste", ping_teste))}
+            r = auditoria.link(l, s, [], timezone.utc, 1060, 60)
+            return r["sem_nota"], r["janelas"]["12h"]["dia"]["download"]["media"], r["janelas"]["12h"]["dia"]["latencia"]["situacao"]
+        self.assertEqual(("", "cumpre", "nao_cumpre"), nota())
+        self.assertEqual(("", "cumpre", "cumpre"), nota(600.0, tecnologia="satelite"))
+        self.assertEqual("longe", nota(60.0)[0])
+        self.assertEqual(("desligada", "sem_meta"), nota(avaliar_velocidade=False)[:2])
+        self.assertEqual(("sem_plano", "sem_meta"), nota(contratado=None)[:2])
+
+
+class Copia(unittest.TestCase):
+    def test_guarda_so_as_ultimas_e_nunca_uma_ruim(self):
+        cfg = C.validar(exemplo(copia={"guardar": 2}))
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t)
+
+            def rodar(cmd):
+                if cmd[0] == "pg_dump":
+                    Path(cmd[cmd.index("-f") + 1]).write_bytes(b"banco")
+            for dia in (1, 2, 3):
+                self.assertEqual(5, copia.copiar(cfg, p, datetime(2026, 1, dia, 3, 30), rodar))
+            boas = ["noc-2026-01-02-0330.copia", "noc-2026-01-03-0330.copia"]
+            self.assertEqual(boas, sorted(x.name for x in p.iterdir()))
+
+            def estragada(cmd):
+                rodar(cmd)
+                if cmd[0] == "pg_restore":
+                    raise copia.ErroCopia("arquivo cortado")
+            with self.assertRaises(copia.ErroCopia):
+                copia.copiar(cfg, p, datetime(2026, 1, 4, 3, 30), estragada)
+            self.assertEqual(boas, sorted(x.name for x in p.iterdir()))          # nem apaga as boas, nem deixa resto
+
+    def test_sem_espaco(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(copia.shutil, "disk_usage", return_value=mock.Mock(free=10 << 20)), self.assertRaises(copia.ErroCopia):
+            copia.espaco(Path(t))
+
+
+class Resumo(unittest.TestCase):
+    def test_texto(self):
+        cfg = C.ler(RAIZ / "demo/noc.yaml")
+        L = Leitor(cfg, ZabbixDemo(cfg))
+        links, vel = L.links(), L.velocidade()
+        vel["links"][1].update(download_mbps=None, upload_mbps=None)
+        links["links"][2]["status"]["online"] = False
+        t = resumo.texto(cfg, links, vel, datetime(2026, 1, 15, 20, 0))
+        for l in cfg["links"]:
+            self.assertIn(l["nome"], t)
+        self.assertEqual((1, 1), (t.count("sem teste recente"), t.count("FORA DO AR")))
+        self.assertIn("15/01/2026 20:00", t)
+        self.assertEqual(2, t.count("Do contratado"))          # o da Reserva não veio e o Chip não tem plano
+
+    def test_proximo_envio(self):
+        cfg = {"telegram": {"resumo_velocidade": ["08:00", "20:00"]}, "medicao": {"velocidade_a_cada": 60}}
+        self.assertEqual(3600, resumo.proximo(cfg, datetime(2026, 1, 15, 19, 0)))
+        self.assertEqual(12 * 3600, resumo.proximo(cfg, datetime(2026, 1, 15, 20, 0)))
+        cfg["telegram"]["resumo_velocidade"] = "sempre"
+        self.assertEqual(3480, resumo.proximo(cfg, datetime(2026, 1, 15, 20, 0, tzinfo=timezone.utc)))
+        self.assertEqual(3600, resumo.proximo(cfg, datetime(2026, 1, 15, 20, 58, tzinfo=timezone.utc)))
+
+    def test_token_nao_aparece(self):
+        with mock.patch.object(resumo.urllib.request, "urlopen", side_effect=OSError("https://api.telegram.org/botSEGREDO/x")), mock.patch("builtins.print") as p:
+            self.assertFalse(resumo.mandar("oi", "SEGREDO", "1"))
+        self.assertNotIn("SEGREDO", str(p.call_args_list))
+
+
+class Pagina(unittest.TestCase):
+    def test_idioma_nao_perde_numero(self):
+        """Cada {0} da frase em português volta na inglesa."""
+        t = (RAIZ / "painel/idioma-en.js").read_text(encoding="utf-8")
+        pares = [x for l in t.splitlines() if l.startswith('    "') for x in json.loads("{%s}" % l.strip().rstrip(",")).items()]
+        self.assertGreater(len(pares), 500)
+        for a, b in pares:
+            self.assertEqual(sorted(set(re.findall(r"\{\d+\}", a))), sorted(set(re.findall(r"\{\d+\}", b))), a)
 
 
 if __name__ == "__main__":

@@ -45,6 +45,25 @@ Começa em 100 e perde pontos:
 
 "Normal" é o costume do próprio link nos últimos 7 dias, não um número fixo: 600 ms é normal num satélite geoestacionário e péssimo numa fibra. A velocidade não entra na nota se o link tem `avaliar_velocidade: false` ou se o servidor do teste estava a mais de 40 ms.
 
+## Auditoria
+
+A página **Auditoria** compara cada link com metas fixas, em 12 horas, 24 horas ou 7 dias:
+
+| Indicador | Meta | De onde sai |
+|---|---|---|
+| Cada teste de velocidade | 40% do contratado, em 95% dos testes | teste de velocidade |
+| Média da velocidade | 80% do contratado | teste de velocidade |
+| Resposta | até 80 ms em 95% das medições (900 ms em satélite) | ping contínuo |
+| Variação da resposta | até 50 ms em 95% das medições | teste de velocidade |
+| Perda de pacotes | até 2% em 95% das medições | ping contínuo |
+| No ar | 99% do tempo | ping contínuo |
+
+São as metas finais da [Resolução Anatel 574/2011](https://www.legisweb.com.br/legislacao/?id=114619), que media das 10h às 22h; por isso a página abre nesse horário. **Essa resolução foi revogada** pela [717/2019](https://informacoes.anatel.gov.br/legislacao/resolucoes/2019/1371-resolucao-717), que trocou as metas por índices calculados pela própria Anatel. As antigas ficaram aqui por serem públicas e simples de conferir.
+
+Três diferenças para uma medição oficial: aqui há poucos testes de velocidade por dia; o ping vai até as suas referências, não até os pontos que a Anatel escolhia; e o "no ar" é do período na tela, enquanto a meta antiga era por mês. Serve para acompanhar e para conversar com a operadora, não como prova.
+
+A velocidade aparece sem julgamento quando o link não tem plano no `noc.yaml`, tem `avaliar_velocidade: false` ou foi testado contra um servidor a mais de 40 ms. Manutenção marcada no Zabbix para o link (de uma vez só, não as que se repetem) sai da conta.
+
 ## Quando vira alerta
 
 | Alerta | Regra | Gravidade |
@@ -57,6 +76,8 @@ Começa em 100 e perde pontos:
 | Ping sem leitura | 5 min sem medida de um destino, em geral porque o nome dele deixou de existir | Atenção |
 | Perda de pacotes no ping | 5 min seguidos acima de 20% num destino | Atenção |
 | Ping alto | média de 5 min acima de 400 ms num destino | Atenção |
+| Cópia de segurança falhou | a última cópia do banco deu erro | Média |
+| Cópia de segurança atrasada | 27 h sem uma cópia boa | Atenção |
 
 Com o link fora, os destinos dele também somem; esses alertas ficam suspensos e chega um só, o do link. Os números 2, 20% e 400 ms estão em `alertas` no `noc.yaml`.
 

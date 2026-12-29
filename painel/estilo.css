@@ -429,29 +429,52 @@ body.tv #icmp button, body.tv #icmp .icmp-row, body.tv #icmp select { cursor: de
 body.tv #icmp .hm-cell:hover { transform: none; }
 body.tv #icmp .icmp-charts .chart { height: 22vh; }
 
-/* ------------------------------------------------------------------ mapa-mundi dos destinos do ping (na TV nao aparece: a dica depende do mouse) */
-.mundo-panel { margin-top: 1rem; min-width: 0; }
-.mundo-box .chart { height: auto; aspect-ratio: 2.1 / 1; min-height: 15rem; max-height: 36rem; }
-.mundo-panel .seg button:disabled { opacity: .4; cursor: default; }
-.mundo-panel .seg button[data-act="mundo-zoom"] { min-width: 2.1rem; font-size: .95rem; padding-block: .15rem; }
-.mundo-tip { display: grid; gap: .32rem; min-width: 13.5rem; line-height: 1.3; }
-.mundo-tip > b { font-size: .95rem; }
-.mundo-tip .mt-sub, .mundo-tip .mt-hosts, .mundo-tip .mt-foot { display: block; opacity: .82; }
-.mundo-tip .mt-hosts { font-size: .76rem; } .mundo-tip .mt-foot { font-size: .72rem; opacity: .65; }
-.mundo-tip i { display: inline-block; width: .55rem; height: .55rem; margin-right: .4rem; border-radius: 50%; background: var(--c); vertical-align: baseline; }
-.mundo-tip table { width: 100%; border-collapse: collapse; font-size: .8rem; }
-.mundo-tip caption { text-align: left; font-size: .68rem; letter-spacing: .07em; text-transform: uppercase; opacity: .65; padding: .15rem 0; }
-.mundo-tip th, .mundo-tip td { border: 0; padding: .1rem 0; text-transform: none; letter-spacing: 0; font-size: inherit; color: inherit; font-weight: 500; white-space: nowrap; }
-.mundo-tip th { text-align: left; padding-right: 1rem; } .mundo-tip td { text-align: right; font-variant-numeric: tabular-nums; }
-.mundo-tip td small { font-size: .85em; opacity: .7; } .mundo-tip .mt-none { opacity: .7; }
-.mundo-lista { margin-top: .8rem; border-top: 1px solid var(--border-soft); padding-top: .6rem; }
-.mundo-lista summary { cursor: pointer; font-size: .85rem; font-weight: 700; color: var(--purple); }
-.mundo-table { margin-top: .5rem; }
-.mundo-table td { white-space: nowrap; } .mundo-table td small { display: block; color: var(--dim); font-size: .7rem; }
-.mundo-table td.num { color: var(--text); }
-.mundo-place { display: flex; align-items: center; gap: .55rem; }
-.mundo-place i { flex: none; width: .65rem; height: .65rem; border-radius: 50%; background: var(--c); }
-.mundo-place strong { font-size: .86rem; }
+/* ------------------------------------------------------------------ mapa dos caminhos (mapa.js). Na TV nao aparece.
+   O arranjo segue a largura do card, nao a da tela: com as barras laterais abertas sobra menos espaco. --n e o numero de links. */
+.mundo-panel { margin-top: 1rem; min-width: 0; --mapa-fundo: var(--panel); --mapa-linha: var(--border); }
+.mundo-corpo { container: mapa / inline-size; font-variant-numeric: tabular-nums; min-height: 15rem; }
+#mundoPanel .mw0 { color: var(--muted); font-size: .875rem; padding: 2rem 0; text-align: center; }
+#mundoPanel .mg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem 2rem; align-items: start; }
+#mundoPanel .mm { grid-column: 1 / 3; grid-row: 1; min-width: 0; }
+#mw { display: block; width: 100%; height: auto; overflow: hidden; scroll-margin-top: 5rem; }
+#mundoPanel :is(.c3, .c4) { grid-row: 1 / 3; } #mundoPanel .c1 { grid-column: 1; grid-row: 2; } #mundoPanel .c2 { grid-column: 2; grid-row: 2; } #mundoPanel .c3 { grid-column: 3; } #mundoPanel .c4 { grid-column: 4; }
+#mundoPanel :is(.c4, .cb) { display: grid; gap: 1.4rem; min-width: 0; }
+#mundoPanel .mb h2 { font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
+#mundoPanel :is(.mb > p, .mm > p:not(.mw0), .mn) { color: var(--muted); font-size: .8rem; margin: .2rem 0 .5rem; line-height: 1.4; } #mundoPanel .mn { max-width: 115ch; margin-top: 1.2rem; }
+#mundoPanel .ml { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--n), 3.3rem); width: 100%; padding: .16rem 0; border-top: 1px solid var(--mapa-linha); align-items: baseline; font-size: .875rem; }
+#mundoPanel .ml span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #mundoPanel .ml small { color: var(--muted); font-size: .7rem; margin-left: .35rem; }
+#mundoPanel .ml b { font-weight: 400; text-align: right; color: var(--muted); } #mundoPanel .ml b.g { color: var(--text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--c); }
+#mundoPanel .ml b.x { text-decoration: underline; text-underline-offset: 3px; } #mundoPanel .ml b.nd { opacity: .7; }
+#mundoPanel button.ml:hover, #mundoPanel .ml.on { background: var(--soft); } #mundoPanel .ml.on span { font-weight: 700; }
+#mundoPanel .mh { border: 0; color: var(--muted); font-size: .72rem; align-items: end; }
+#mundoPanel .mh button { text-align: right; border-top: 3px solid var(--c); margin-left: .25rem; padding-top: .15rem; color: var(--muted); font-size: .66rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #mundoPanel .mh button:hover, #mundoPanel .mh button[aria-pressed="true"] { color: var(--text); font-weight: 700; }
+#mundoPanel .terra { fill: var(--soft); stroke: var(--mapa-fundo); stroke-width: .6; } #mundoPanel .viz { opacity: .45; }
+#mundoPanel .cabo { fill: none; stroke-width: 1.35; stroke-linejoin: round; opacity: .9; vector-effect: non-scaling-stroke; } #mundoPanel .cabo.ded { stroke-dasharray: 3 4; } #mundoPanel .cabo.gr { stroke-width: 2.2; }
+#mw text { fill: var(--text); paint-order: stroke; stroke: var(--mapa-fundo); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; } #mw .f { font-weight: 700; }
+#mundoPanel .pt { fill: var(--text); stroke: var(--mapa-fundo); stroke-width: 1; } #mundoPanel .pt[data-c]:not([data-c=""]) { cursor: pointer; } #mundoPanel .pt.ap { opacity: .35; }
+#mundoPanel .pb { stroke: var(--mapa-fundo); stroke-width: 1.5; } #mundoPanel .bola { stroke: var(--mapa-fundo); stroke-width: 2; }
+#mundoPanel .mr { display: grid; grid-template-columns: .75rem minmax(5.4rem, auto) 1fr; gap: 0 .5rem; padding: .25rem 0; border-top: 1px solid var(--mapa-linha); align-items: baseline; font-size: .875rem; } #mundoPanel .mr i { height: .6rem; border-radius: 2px; background: var(--c); }
+#mundoPanel .mr :is(b, span) { font-weight: 700; } #mundoPanel .mr small { grid-column: 2 / 4; color: var(--muted); font-size: .8rem; }
+#mundoPanel .ms { color: var(--purple); font-size: .85rem; font-weight: 700; padding: .5rem 0; }
+#mundoPanel .br { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } #mundoPanel .br .mm { grid-column: 1; max-width: min(100%, 86vh); }
+#mundoPanel .mp { display: grid; grid-template-columns: 7rem 1fr 2.6rem; gap: .65rem; align-items: center; padding: .25rem 0; font-size: .875rem; } #mundoPanel .mp i { height: .5rem; border-radius: 0 4px 4px 0; background: var(--c); } #mundoPanel .mp b { font-weight: 700; text-align: right; }
+#mundoPanel .mv { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: .75rem; align-items: center; padding: .25rem 0 .5rem; } #mundoPanel .mv b { font-size: 1.5rem; font-weight: 700; line-height: 1; } #mundoPanel .mv span { text-align: center; color: var(--muted); font-size: .85rem; }
+#mundoPanel .mv select { font-weight: 700; font-size: .85rem; color: var(--text); background: var(--soft); border: 0; border-left: 5px solid var(--c); border-radius: 4px; padding: .4rem .5rem; }
+#mundoPanel .mt { display: grid; grid-template-columns: minmax(0, 1.5fr) 2.8rem 1fr 1fr 2.8rem minmax(0, 1.75fr); gap: 0 .5rem; padding: .25rem 0; border-top: 1px solid var(--mapa-linha); align-items: center; font-size: .875rem; }
+#mundoPanel .mt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #mundoPanel .mt b { font-weight: 700; text-align: right; } #mundoPanel .mt b + small { text-align: right; } #mundoPanel .mt i + b { text-align: left; }
+#mundoPanel .mt i { height: .5rem; background: var(--soft); display: flex; } #mundoPanel .mt i.e { justify-content: flex-end; margin-right: -.4rem; } #mundoPanel .mt u { height: 100%; border-radius: 0 4px 4px 0; } #mundoPanel .mt .e u { border-radius: 4px 0 0 4px; } #mundoPanel .mt small { color: var(--muted); font-size: .8rem; }
+/* muitos links: cada lista precisa de meia largura; no celular a lista rola de lado e o nome da cidade fica parado */
+#mundoPanel.largo .ml { min-width: calc(6.5rem + var(--n) * 3rem); } #mundoPanel.largo .ml > span:first-child { position: sticky; left: 0; min-width: 6rem; padding-right: .4rem; background: var(--panel); }
+#mundoPanel.largo .mg:not(.br) { grid-template-columns: repeat(2, minmax(0, 1fr)); } #mundoPanel.largo .mg:not(.br) .c3 { grid-column: 1; grid-row: 3; } #mundoPanel.largo .mg:not(.br) .c4 { grid-column: 2; grid-row: 3; } #mundoPanel.largo .mb { overflow-x: auto; }
+@container mapa (max-width: 1450px) {
+  #mundoPanel .mg:not(.br) { grid-template-columns: repeat(2, minmax(0, 1fr)); } #mundoPanel .mg:not(.br) .c3 { grid-column: 1; grid-row: 3; } #mundoPanel .mg:not(.br) .c4 { grid-column: 2; grid-row: 3; }
+}
+@container mapa (max-width: 720px) {
+  #mundoPanel .mg, #mundoPanel .mg.br, #mundoPanel :is(.cb, .c4) { display: block; } #mundoPanel .mb { margin-top: 1.25rem; } #mundoPanel .ml { padding: .4rem 0; grid-template-columns: minmax(0, 1fr) repeat(var(--n), 2.9rem); }
+  #mundoPanel .mt { grid-template-columns: 2.8rem 1fr 1fr 2.8rem; padding: .4rem 0; } #mundoPanel .mt span { grid-column: 1 / 4; } #mundoPanel .mt small { grid-column: 4; grid-row: 1; white-space: nowrap; justify-self: end; } #mundoPanel .mt :is(b, i) { grid-row: 2; }
+  #mundoPanel .mv { grid-template-columns: auto 1fr 1fr auto; gap: .3rem .5rem; } #mundoPanel .mv span { grid-column: 1 / -1; grid-row: 2; } #mundoPanel .mv b + label { justify-self: end; } #mundoPanel .mv span + b { text-align: right; }
+}
+@media (prefers-reduced-motion: no-preference) { #mundoPanel .ml { transition: background .15s; } }
 body.tv #mundoPanel { display: none; }
 
 /* ------------------------------------------------------------------ historico dos testes de velocidade (na TV nao aparece: a dica depende do mouse e nada e buscado) */
@@ -727,3 +750,28 @@ body.tv .demo-aviso { margin-top: .4rem; }
 .rota .ponto.incerto { border-style: dashed; color: var(--muted); }
 .rota .seta { color: var(--dim); }
 @media (max-width: 560px) { .web-bars .wb { grid-template-columns: minmax(0, 1fr) 4.5rem; } .web-bars .trilho { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ------------------------------------------------------------------ auditoria (auditoria.html) */
+.aud { max-width: 80rem; margin: 0 auto; padding: 1.2rem 1rem 2.5rem; display: grid; gap: 1rem; }
+.aud .intro p { max-width: 90ch; color: var(--muted); margin-top: .3rem; }
+.aud .controles { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
+.aud .controles .fim { margin-left: auto; display: flex; gap: .5rem; }
+.aud .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .8rem; }
+.aud .resumo a { display: grid; gap: .1rem; color: inherit; text-decoration: none; border-top: 4px solid var(--c); }
+.aud .resumo strong { font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.aud .op { border-top: 4px solid var(--c); scroll-margin-top: 5rem; }
+.aud .op-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: .6rem; } .aud .op-head span { color: var(--muted); font-size: .85rem; }
+.aud .aviso { padding: .5rem .8rem; border-radius: .6rem; background: var(--soft); font-size: .85rem; margin-bottom: .6rem; }
+.aud td { vertical-align: top; } .aud td small { display: block; }
+.aud .metodo ul { padding-left: 1.2rem; margin: .5rem 0; } .aud .metodo li { margin: .25rem 0; }
+@media (max-width: 700px) {
+  .aud .controles .fim { margin-left: 0; }
+  .aud table, .aud tbody, .aud tr, .aud td { display: block; width: 100%; } .aud thead { display: none; }
+  .aud tr { padding: .6rem 0; border-bottom: 1px solid var(--border); }
+  .aud td { border: 0; padding: .15rem 0; display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .5rem; } .aud td:first-child { display: block; }
+  .aud td[data-l]::before { content: attr(data-l); color: var(--muted); font-size: .72rem; font-weight: 700; }
+}
+@media print {
+  html[data-theme] { --bg: #fff; --panel: #fff; --panel-2: #fff; --soft: #f1f1f5; --border: #d4d4dc; --text: #111; --muted: #555; }
+  .aud-topo, .aud .controles .seg, .aud .fim { display: none !important; } .aud { max-width: none; padding: 0; } .aud .op { break-inside: avoid; }
+}

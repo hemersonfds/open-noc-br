@@ -54,6 +54,10 @@ class ZabbixDemo:
                 h = self._host(C.host_do_destino(l, d), C.nome_do_destino(l, d), [(n + 1, C.grupo_do_link(l))], n)
                 self._item(h, C.PERDA, 0, lambda t, n=n, m=m: self.perda_destino(n, m, t))
                 self._item(h, C.TEMPO, 0, lambda t, n=n, m=m: self.tempo_destino(n, m, t))
+        h = self._host(C.HOST_CENTRAL, C.NOME_CENTRAL, [(0, C.GRUPO)], -500)     # sem proxy: 0
+        self._item(h, C.COPIA_ESTADO, 1, lambda t: "ok")
+        self._item(h, C.COPIA_HORA, 3, lambda t: int(t))
+        self._item(h, C.COPIA_TAMANHO, 3, lambda t: 41_000_000 + int(t) // DIA % 7 * 300_000)
         self._por_nome = {h["host"]: h for h in self._hosts}
 
     # ---------------------------------------------------------------- como cada coisa se comporta
@@ -136,7 +140,7 @@ class ZabbixDemo:
     def tempo_destino(self, n, m, t):
         if self.perda_destino(n, m, t) == 100:
             return 0
-        volta = self.base(n) + self._km(self.cfg["destinos"][m]) * (1.35 + 0.35 * _sorte("rota", n, m)) / 100000
+        volta = self.base(n) + self._km(self.cfg["destinos"][m]) * (1.35 + (0.35 if self._km(self.cfg["destinos"][m]) > 3000 else 1.9) * _sorte("rota", n, m)) / 100000
         if self.problema_destino(n, m, t) == "lento":
             volta = volta * 2.2 + 0.06
         return round(volta * (0.98 + 0.08 * _sorte("td", n, m, int(t) // self.passo)), 6)
@@ -162,7 +166,7 @@ class ZabbixDemo:
         if chave in C.VELOCIDADE.values():
             passo = max(1, self.cfg["medicao"]["velocidade_a_cada"]) * 60
             desvio = 7 * 60 * (int(item["hostid"]) % 5)
-        elif chave == C.ROTAS:
+        elif chave == C.ROTAS or item["hostid"] == self._por_nome[C.HOST_CENTRAL]["hostid"]:
             passo, desvio = DIA, 8 * HORA
         else:
             passo, desvio = self.passo, int(item["itemid"]) % self.passo
@@ -271,4 +275,5 @@ class ZabbixDemo:
     def _maintenance_get(self, _):
         a = int(self.agora()) // DIA * DIA
         h = self._hosts[0]
-        return [{"maintenanceid": "1", "name": "Troca de cabo (exemplo)", "active_since": str(a), "active_till": str(a + DIA), "hosts": [{"hostid": h["hostid"], "name": h["name"]}], "hostgroups": []}]
+        return [{"maintenanceid": "1", "name": "Troca de cabo (exemplo)", "active_since": str(a - DIA), "active_till": str(a + DIA), "hosts": [{"hostid": h["hostid"], "host": h["host"], "name": h["name"]}], "hostgroups": [],
+                 "timeperiods": [{"timeperiod_type": "0", "start_date": str(a - 6 * HORA), "period": "1800"}]}]

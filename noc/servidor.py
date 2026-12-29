@@ -34,7 +34,7 @@ class Aplicacao:
         por_horas = lambda f, opcoes, s: {h: Guardado(lambda h=h: f(h), s) for h in opcoes}  # noqa: E731
         self.rotas = {
             "/api/visao": Guardado(L.visao, 15), "/api/links": Guardado(L.links, 15), "/api/velocidade": Guardado(L.velocidade, 60), "/api/navegacao": Guardado(L.navegacao, 30),
-            "/api/placar": Guardado(L.placar, 300, 3600), "/api/ping": Guardado(L.ping, 20), "/api/rotas": Guardado(L.rotas, 60, 3600), "/api/saude": Guardado(L.saude, 20),
+            "/api/placar": Guardado(L.placar, 300, 3600), "/api/ping": Guardado(L.ping, 20), "/api/rotas": Guardado(L.rotas, 60, 3600), "/api/saude": Guardado(L.saude, 20), "/api/auditoria": Guardado(L.auditoria, 300, 3600),
             "/api/links/historico": por_horas(L.links_historico, (1, 6, 24, 168), 60), "/api/velocidade/historico": por_horas(L.velocidade_historico, (24, 168, 720), 300),
             "/api/ping/historico": por_horas(L.ping_historico, (1, 6), 60),
         }
@@ -48,7 +48,9 @@ class Aplicacao:
         self.arquivos["/config.js"] = ("window.NOC_CONFIG=" + pagina + ";").encode()
         versao.update(self.arquivos["/config.js"])
         self.versao = versao.hexdigest()[:10]
-        self.arquivos["/index.html"] = self.arquivos["/index.html"].replace(b"{{V}}", self.versao.encode())
+        for nome in self.arquivos:
+            if nome.endswith(".html"):
+                self.arquivos[nome] = self.arquivos[nome].replace(b"{{V}}", self.versao.encode())
         self.zip = {}
 
     def api(self, caminho, consulta):
@@ -105,7 +107,7 @@ class Pedido(BaseHTTPRequestHandler):
                 self._enviar(404, b"nao existe", "text/plain; charset=utf-8", {"Cache-Control": "no-store"})
                 return
             # so guarda para sempre o que foi pedido com a versao desta pagina
-            fixo = nome != "/index.html" and u.query == "v=" + self.app.versao
+            fixo = not nome.endswith(".html") and u.query == "v=" + self.app.versao
 
             def pronto(corpo):
                 if nome not in self.app.zip:

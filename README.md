@@ -6,6 +6,8 @@ Vem com tudo: o Zabbix completo, um medidor separado para cada link, o painel e 
 
 ![O painel com dados de demonstração](imagens/painel.png)
 
+![O mapa com o caminho de cada link](imagens/mapa.png)
+
 ## Ver funcionando agora
 
 Precisa do [Docker](https://docs.docker.com/get-docker/) com o Compose 2.23.1 ou mais novo. Dentro da pasta do projeto:
@@ -43,6 +45,14 @@ Na primeira vez o Zabbix cria o banco de dados, o que leva de um a cinco minutos
 | Por quais cidades cada link passa até cada destino | 1 vez por dia |
 | Se dois links estão saindo pelo mesmo lugar | 30 minutos |
 
+E o que ele faz com isso:
+
+- **Mapa dos caminhos:** por onde cada link chega em cada cidade, quem chega primeiro e a disputa entre dois links.
+- **Auditoria:** velocidade, resposta, perda e tempo no ar contra metas de qualidade, pronta para imprimir. [De onde vêm as metas](docs/metodologia.md#auditoria).
+- **Avisos no Telegram,** com a opção de receber a [velocidade de cada link](docs/instalacao.md#avisos-no-telegram-opcional) nos horários que você escolher.
+- **Cópia do banco** todo dia, conferida, com [alerta se falhar](docs/copias-e-atualizacao.md).
+- **Painel em português e inglês.**
+
 Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 
 ## Documentação
@@ -72,7 +82,7 @@ Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 - O teste de velocidade usa o Speedtest da Ookla, que é só para uso pessoal e não comercial, e nasce desligado até você aceitar os termos dela. Em empresa, use a [opção livre](docs/velocidade.md).
 - Não lê sinal de modem 4G ou 5G. Para o TP-Link NX620v, veja o [nx620v-suite](https://github.com/londresarthur/nx620v-suite).
 - Só IPv4.
-- A tela e os documentos estão em português.
+- Os documentos estão só em português. Os nomes de alertas e itens dentro do Zabbix também.
 - O painel não tem senha. Ele nasce aberto só para o próprio computador; leia [segurança](docs/seguranca.md) antes de mudar isso.
 
 ## O que ainda não foi testado
@@ -81,7 +91,7 @@ O projeto é novo. Até aqui ele rodou em computador, máquinas virtuais e simul
 
 - **Servidor e roteador físicos, com links de operadora de verdade.** A separação dos links foi testada em máquinas virtuais, com provedores simulados.
 - **pfSense e OpenWrt.** Os roteadores testados foram OPNsense, MikroTik e Linux. No OPNsense, as regras foram gravadas direto na configuração, não clicadas na tela.
-- **Telegram com um bot de verdade.** O aviso e a volta ao normal foram testados contra um Telegram simulado.
+- **Telegram com um bot de verdade.** O aviso, a volta ao normal e o resumo da velocidade foram testados contra um Telegram simulado.
 - **Placa ARM, como o Raspberry Pi.** O coletor e os testes automáticos rodaram em ARM só por emulação.
 - **Uso contínuo.** Ninguém deixou esta versão ligada por semanas.
 - **Firefox e Safari.** O painel só foi visto no Edge e no Chromium.

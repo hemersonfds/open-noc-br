@@ -1,48 +1,53 @@
 # Cópia de segurança e atualização
 
-## O que copiar
+## A cópia de todo dia
 
-1. `noc.yaml` e `.env`. Sem o `.env` a cópia do banco perde a senha que a abre.
-2. O banco, com tudo o que o Zabbix sabe.
+Às 03:30 o contêiner `copia` grava o banco inteiro em `copias/`, lê o arquivo de volta para conferir e guarda as 7 últimas. A primeira sai uns dez minutos depois da instalação. Hora, quantidade e o liga-desliga ficam em `copia`, no `noc.yaml`.
 
-O resto se refaz.
-
-## Copiar o banco
-
-Pode ser com tudo ligado. As linhas funcionam igual no Linux e no Windows:
+Dois alertas no Zabbix (e no Telegram, se ligado) avisam: **Cópia de segurança falhou** e **Cópia de segurança atrasada**, quando passam 27 horas sem uma boa. O motivo aparece em:
 
 ```
-docker compose exec postgres pg_dump -U zabbix -Fc -f /tmp/noc.copia zabbix
-```
-```
-docker compose cp postgres:/tmp/noc.copia noc.copia
-```
-```
-docker compose exec postgres rm /tmp/noc.copia
+docker compose logs copia
 ```
 
-Guarde o `noc.copia` fora deste computador. Ele contém seus endereços e senhas embaralhadas: trate como segredo.
+Para fazer uma agora:
+
+```
+docker compose exec copia python -m noc.copia --uma-vez
+```
+
+**Falta a sua parte: levar para fora deste computador.** Se o disco morrer, a pasta `copias/` morre junto. Copie para outro lugar:
+
+1. a pasta `copias/`, sempre;
+2. `noc.yaml` e `.env`, uma vez e quando mudarem. Sem o `.env` a cópia do banco perde a senha que a abre.
+
+As cópias têm seus endereços e senhas embaralhadas: trate como segredo.
 
 ## Voltar uma cópia
 
-Com o mesmo `.env` e o mesmo `noc.yaml` na pasta. **Isto apaga o banco atual.**
+Com o mesmo `.env` e o mesmo `noc.yaml` na pasta. **Isto apaga o banco atual.** Troque o nome do arquivo pelo da cópia que você quer:
 
 ```
-docker compose stop zabbix-server zabbix-web painel
+docker compose stop zabbix-server zabbix-web painel copia
 ```
 ```
-docker compose cp noc.copia postgres:/tmp/noc.copia
+docker compose cp copias/noc-2026-12-28-0330.copia postgres:/tmp/noc.copia
 ```
 ```
 docker compose exec postgres pg_restore -U zabbix -d postgres --clean --if-exists --create /tmp/noc.copia
 ```
 ```
+docker compose exec postgres rm /tmp/noc.copia
+```
+```
 docker compose up -d
 ```
 
+Quando o painel voltar, faça uma cópia nova com a linha lá de cima. O banco que voltou lembra a situação de quando foi copiado, inclusive um alerta de cópia que estivesse aberto.
+
 ## Atualizar
 
-1. Faça a cópia acima.
+1. Faça uma cópia agora, com a linha acima.
 2. Baixe a versão nova do projeto.
 3. `docker compose run --rm --build preparar`
 4. `docker compose up -d --build`

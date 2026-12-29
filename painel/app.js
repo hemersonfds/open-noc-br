@@ -77,7 +77,7 @@
     const hist = V.icmpHistory(ui.icmpRange);
     const icmp = [V.store.icmpHist.at, V.icmpCache[6] && V.icmpCache[6].at, hist.data ? 1 : 0, hist.loading ? 1 : 0, hist.error, ui.icmpRange, ui.icmpMetric, ui.icmpScope, V.icmpDestination(d.icmp), theme, ui.tv ? ui.scene : ""].join("|");
     if (forceCharts || icmp !== signatures.icmp) { signatures.icmp = icmp; V.drawIcmpCharts(); }
-    const mundo = [V.store.icmp.at, V.store.icmpHist.at, V.icmpCache[6] && V.icmpCache[6].at, hist.data ? 1 : 0, hist.loading ? 1 : 0, ui.icmpRange, V.worldState(), theme, ui.tv ? ui.scene : ""].join("|");
+    const mundo = [V.store.icmp.at, V.store.icmpHist.at, V.icmpCache[6] && V.icmpCache[6].at, hist.data ? 1 : 0, hist.loading ? 1 : 0, V.store.routes.at, theme, ui.tv ? ui.scene : ""].join("|");
     if (forceCharts || mundo !== signatures.mundo) { signatures.mundo = mundo; V.drawWorld(); }
     const speed = [V.speedState(), theme, ui.tv ? ui.scene : ""].join("|");
     if (forceCharts || speed !== signatures.speed) { signatures.speed = speed; V.drawSpeed(); }
@@ -323,7 +323,8 @@
     "icmp-link": t => { V.ui.icmpLink = V.ui.icmpLink === t.dataset.id ? "" : t.dataset.id; V.ui.icmpLimit = 20; render(); },
     "icmp-show": t => { V.ui.icmpShow = t.dataset.by; V.ui.icmpLimit = 20; render(); },
     "icmp-range": t => { V.ui.icmpRange = Number(t.dataset.h); V.ui.icmpLimit = 20; V.ensureIcmpRange(true); render(); },
-    "mundo-zoom": t => V.zoomWorld(t.dataset.d),
+    "idioma": () => window.NOC_IDIOMA.trocar(),
+    "mundo-aba": t => V.setMundoAba(t.dataset.aba),
     "speed-metric": t => { V.ui.speedMetric = t.dataset.metric; render(); },
     "speed-range": t => { V.ui.speedRange = C.speedRange(Number(t.dataset.h), V.ui.speedView); V.ensureSpeed(true); render(); },
     "speed-view": t => { V.ui.speedView = t.dataset.by === "hour" ? "hour" : "time"; V.ui.speedRange = C.speedRange(V.ui.speedRange, V.ui.speedView); V.ensureSpeed(true); render(); },

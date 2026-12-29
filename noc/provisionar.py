@@ -41,11 +41,11 @@ def _gatilho(modelo, nome, expressao, gravidade, volta=None, depende=()):
 
 
 def modelos(cfg):
-    """Os dois modelos no formato de importação do Zabbix 7.0."""
+    """Os modelos no formato de importação do Zabbix 7.0."""
     a, cada = cfg["alertas"], "%ds" % cfg["medicao"]["ping_a_cada"]
     n, janela = a["leituras"], "%ds" % max(300, 5 * cfg["medicao"]["ping_a_cada"])
     recente = "%ds" % max(180, 3 * cfg["medicao"]["ping_a_cada"])
-    L, D = C.MODELO_LINK, C.MODELO_DESTINO
+    L, D, X = C.MODELO_LINK, C.MODELO_DESTINO, C.MODELO_CENTRAL
 
     itens = []
     for r in cfg["referencias"]:
@@ -99,17 +99,24 @@ def modelos(cfg):
     ]
     destino = [_item(D, C.PING, "Ping: responde", type="SIMPLE", delay=cada), _item(D, C.PERDA, "Ping: perda", type="SIMPLE", delay=cada, value_type="FLOAT", units="%"),
                _item(D, C.TEMPO, "Ping: resposta", type="SIMPLE", delay=cada, value_type="FLOAT", units="s")]
+    # a central é o próprio NOC; hoje só a cópia de segurança escreve nela, direto no servidor
+    da_copia = dict(recebido, allowed_hosts="copia")
+    central = [_item(X, C.COPIA_ESTADO, "Cópia de segurança: resultado", value_type="CHAR", **dict(da_copia, trends="0")),
+               _item(X, C.COPIA_HORA, "Cópia de segurança: última que deu certo", units="unixtime", **dict(da_copia, trends="0")),
+               _item(X, C.COPIA_TAMANHO, "Cópia de segurança: tamanho", units="B", **da_copia)]
+    gatilhos_central = [_gatilho(X, C.COPIA_FALHOU, "last(/%s/%s)<>\"ok\"" % (X, C.COPIA_ESTADO), "AVERAGE"),
+                        _gatilho(X, C.COPIA_ATRASADA, "nodata(/%s/%s,27h)=1" % (X, C.COPIA_HORA), "WARNING")]
     grupo = "Templates/NOC"
 
     def modelo(nome, descricao, itens, gatilhos):
         # cada gatilho de um modelo com um item só mora dentro do item
         for g in gatilhos:
-            dono = next(i for i in itens if "/%s/%s," % (nome, i["key"]) in g["expression"])
+            dono = next(i for i in itens if any("/%s/%s%s" % (nome, i["key"], fim) in g["expression"] for fim in ",)"))
             dono.setdefault("triggers", []).append(g)
         return {"uuid": _uuid("modelo", nome), "template": nome, "name": nome, "description": descricao, "groups": [{"name": grupo}], "items": itens}
     aviso = "Criado pelo provisionamento a partir do noc.yaml. Mudança feita à mão aqui é desfeita na próxima vez que ele rodar."
     return {"zabbix_export": {"version": "7.0", "template_groups": [{"uuid": _uuid("grupo", grupo), "name": grupo}],
-                              "templates": [modelo(L, aviso, itens, gatilhos_link), modelo(D, aviso, destino, gatilhos_destino)]}}
+                              "templates": [modelo(L, aviso, itens, gatilhos_link), modelo(D, aviso, destino, gatilhos_destino), modelo(X, aviso, central, gatilhos_central)]}}
 
 
 def mudou(comparacao):
@@ -150,7 +157,7 @@ class Provisionador:
         if mudou(self.z.chamar("configuration.importcompare", {"format": "json", "rules": regras, "source": texto})):
             self.z.chamar("configuration.import", {"format": "json", "rules": regras, "source": texto})
             self.diz("modelos do NOC importados")
-        return {m["host"]: m["templateid"] for m in self.z.chamar("template.get", {"output": ["templateid", "host"], "filter": {"host": [C.MODELO_LINK, C.MODELO_DESTINO]}})}
+        return {m["host"]: m["templateid"] for m in self.z.chamar("template.get", {"output": ["templateid", "host"], "filter": {"host": [C.MODELO_LINK, C.MODELO_DESTINO, C.MODELO_CENTRAL]}})}
 
     def proxy(self, link):
         p = self.um("proxy.get", {"name": C.proxy_do(link)}, ["proxyid"])
@@ -165,7 +172,9 @@ class Provisionador:
                                                                "selectHostGroups": ["groupid"], "selectParentTemplates": ["templateid"], "selectInterfaces": ["interfaceid", "useip", "ip", "dns"]})}
         # dois links podem trocar de nome entre si: o nome visível é único, então primeiro sai quem vai mudar
         quero, criados, mudados = {}, 0, 0
-        self.grupo(C.GRUPO)
+        geral = self.grupo(C.GRUPO)
+        if cfg["copia"]["ligada"]:
+            quero[C.HOST_CENTRAL] = (C.NOME_CENTRAL, geral, "0", modelo[C.MODELO_CENTRAL], None)
         for l in cfg["links"]:
             grupo, proxy = self.grupo(C.grupo_do_link(l)), self.proxy(l)
             quero[C.host_do_link(l)] = (C.nome_do_link(l), grupo, proxy, modelo[C.MODELO_LINK], None)
@@ -176,7 +185,9 @@ class Provisionador:
                 z.chamar("host.update", {"hostid": h["hostid"], "name": "trocando " + host})
         novos = []
         for host, (nome, grupo, proxy, mod, endereco) in quero.items():
-            certo = {"name": nome, "groups": [{"groupid": grupo}], "monitored_by": 1, "proxyid": proxy, "status": 0}
+            certo = {"name": nome, "groups": [{"groupid": grupo}], "monitored_by": int(proxy != "0"), "status": 0}
+            if proxy != "0":
+                certo["proxyid"] = proxy
             i = None
             if endereco:
                 ip = endereco.replace(".", "").isdigit()
@@ -185,7 +196,7 @@ class Provisionador:
             if not h:
                 novos.append(dict(certo, host=host, tags=[MARCA], templates=[{"templateid": mod}], interfaces=[dict(i, type=1, main=1, port="10050")] if i else []))
                 continue
-            igual = (h["name"] == nome and h["status"] == "0" and h["monitored_by"] == "1" and h["proxyid"] == proxy
+            igual = (h["name"] == nome and h["status"] == "0" and h["monitored_by"] == str(certo["monitored_by"]) and h["proxyid"] == proxy
                      and [g["groupid"] for g in h["hostgroups"]] == [grupo] and [m["templateid"] for m in h["parentTemplates"]] == [mod])
             if not igual:
                 z.chamar("host.update", dict(certo, hostid=h["hostid"], templates=[{"templateid": mod}]))

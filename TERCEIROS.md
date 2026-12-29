@@ -21,6 +21,7 @@ Este repositório só aponta para eles; nenhum código deles foi copiado para c�
 |---|---|---|
 | [Zabbix](https://www.zabbix.com) (servidor, tela e proxy, pelas [imagens oficiais](https://github.com/zabbix/zabbix-docker)) | 7.0.33 | AGPL-3.0 |
 | [PostgreSQL](https://www.postgresql.org) | 17.12 | PostgreSQL License |
+| Programas de cliente do PostgreSQL, para a cópia de segurança | os 17.x do Alpine 3.25 | PostgreSQL License |
 | [Python](https://www.python.org) | 3.13.18 | PSF License |
 | [PyYAML](https://pyyaml.org) | 6.0.3 | MIT |
 | [tzdata](https://github.com/python/tzdata) | 2026.6 | Apache-2.0 |

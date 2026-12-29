@@ -8,6 +8,7 @@ import threading
 import time
 from zoneinfo import ZoneInfo
 
+from . import auditoria
 from . import config as C
 from . import contas
 
@@ -245,6 +246,30 @@ class Leitor:
             horas[i] = contas.horas_do_link(t[(i, "no_ar")], [x[:2] for x in t[(i, "perda")]], [(c, v * 1000) for c, v, _ in t[(i, "ping")]])
         return dict(contas.placar([(l["id"], l["nome"]) for l in self.cfg["links"]], horas, self.fuso, agora), timezone=self.cfg["fuso"])
 
+    # ---------------------------------------------------------------- auditoria
+    def _pausas(self, l):
+        """Manutenções de uma vez só marcadas no Zabbix para o link: [(início, fim)]."""
+        saida = []
+        for m in self.zbx.chamar("maintenance.get", {"output": ["maintenanceid", "active_since", "active_till"], "selectTimeperiods": "extend", "selectHosts": ["host"], "selectHostGroups": ["name"]}):
+            meu = any(h["host"] == C.host_do_link(l) for h in m.get("hosts", [])) or any(g["name"] in (C.GRUPO, C.grupo_do_link(l)) for g in m.get("hostgroups", []))
+            for p in m.get("timeperiods", []) if meu else []:
+                if p["timeperiod_type"] == "0":
+                    a = max(int(p["start_date"]), int(m["active_since"]))
+                    b = min(int(p["start_date"]) + int(p["period"]), int(m["active_till"]))
+                    if b > a:
+                        saida.append((a, b))
+        return sorted(saida)
+
+    def auditoria(self):
+        agora, saida = int(self.agora()), []
+        chaves = {"download": C.VELOCIDADE["download_mbps"], "upload": C.VELOCIDADE["upload_mbps"], "jitter": C.VELOCIDADE["jitter_ms"], "ping_teste": C.VELOCIDADE["ping_ms"],
+                  "ping": C.LINK_PING, "perda": C.LINK_PERDA, "no_ar": C.LINK_NO_AR}
+        for l in self.cfg["links"]:           # um link por consulta: são milhares de leituras e o Zabbix tem limite de memória
+            s = self.historico([(k, C.host_do_link(l), chave) for k, chave in chaves.items()], agora - max(auditoria.JANELAS.values()) * 3600)
+            s["ping"] = [(c, v * 1000) for c, v in s["ping"]]
+            saida.append(auditoria.link(l, s, self._pausas(l), self.fuso, agora, self.passo))
+        return {"generated_at": agora, "fuso": self.cfg["fuso"], "horario": auditoria.HORARIO, "metas": auditoria.METAS, "links": saida}
+
     # ---------------------------------------------------------------- ping dos destinos
     @staticmethod
     def _alcance(d):
@@ -298,7 +323,7 @@ class Leitor:
             for k, v in rotas.items():
                 usados |= {k} | {x.split("|")[0] for x in v["p"]}
             saida.append({"id": l["id"], "label": l["nome"], "measured_at": clock, "routes": rotas})
-        return {"enabled": bool(self.cfg["medicao"]["rotas_as"]), "origin": self.cfg["origem"], "links": saida, "places": {k: C.LUGARES[k]["nome"] for k in sorted(usados)}}
+        return {"enabled": bool(self.cfg["medicao"]["rotas_as"]), "origin": self.cfg["origem"], "links": saida, "places": {k: {"label": C.LUGARES[k]["nome"], "lat": C.LUGARES[k]["lat"], "lon": C.LUGARES[k]["lon"]} for k in sorted(usados)}}
 
     # ---------------------------------------------------------------- alertas e equipamentos
     def _problemas(self, hosts):
@@ -362,6 +387,13 @@ class Leitor:
             return {"generated_at": agora, "snapshot_state": "fresh", "checks": checks}
         if self.cfg["medicao"]["falta_aceite"]:
             diz("velocidade", "Teste de velocidade", "unknown", "Desligado: falta decidir sobre os termos da Ookla no noc.yaml. Veja docs/velocidade.md.")
+        if self.cfg["copia"]["ligada"]:
+            estado, _ = self.valor(C.HOST_CENTRAL, C.COPIA_ESTADO, 30 * 86400)
+            boa, hora = self.valor(C.HOST_CENTRAL, C.COPIA_HORA, 27 * 3600)
+            if estado and estado != "ok":
+                diz("copia", "Cópia de segurança", "error", "A última tentativa falhou. O motivo está em docker compose logs copia.", hora)
+            else:
+                diz("copia", "Cópia de segurança", "ok" if boa else "warn" if hora else "unknown", "Feita e conferida nas últimas 27 horas." if boa else "A última que deu certo tem mais de 27 horas." if hora else "A primeira ainda não aconteceu.", hora)
         saidas = {}
         for l in self.cfg["links"]:
             host, nome = C.host_do_link(l), l["nome"]
@@ -393,9 +425,9 @@ class Leitor:
         for d in self.cfg["destinos"]:
             if d["grupo"]:
                 grupos.setdefault(d["grupo"], []).append(d["nome"])
-        usados = {d["lugar"] for d in self.cfg["destinos"] if d["lugar"]}
+        usados = {d["lugar"] for d in self.cfg["destinos"] if d["lugar"]} | {self.cfg["origem"]}
         m = self.cfg["medicao"]
-        return {"nome": self.cfg["nome"], "fuso": self.cfg["fuso"], "demo": demo, "links": [{"id": l["id"], "nome": l["nome"], "cor": l["cor"]} for l in self.cfg["links"]],
+        return {"nome": self.cfg["nome"], "fuso": self.cfg["fuso"], "origem": self.cfg["origem"], "demo": demo, "links": [{"id": l["id"], "nome": l["nome"], "cor": l["cor"]} for l in self.cfg["links"]],
                 "servicos": [{"id": C.chave(g), "label": g, "items": nomes} for g, nomes in grupos.items()],
                 "lugares": {k: {"label": C.LUGARES[k]["nome"], "lat": C.LUGARES[k]["lat"], "lon": C.LUGARES[k]["lon"], "kind": "area" if C.LUGARES[k].get("area") else "city"} for k in sorted(usados)},
                 "destinos": {d["nome"]: d["lugar"] for d in self.cfg["destinos"] if d["lugar"]},

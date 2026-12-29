@@ -33,7 +33,7 @@
     if (!r.enabled || !r.links.length) return;
     const l = r.links.find(x => x.id === V.ui.routeLink) || r.links[0];
     put("routesLink", r.links.map(x => '<button type="button" data-act="route-link" data-id="' + esc(x.id) + '" aria-pressed="' + (x === l) + '">' + esc(V.opLabel(x.id, x.label)) + "</button>").join(""));
-    const nome = id => (r.places[id] || id).split(",")[0];
+    const nome = id => ((r.places[id] || {}).label || id).split(",")[0];
     const linhas = Object.entries(l.routes).sort((a, b) => a[1].ms - b[1].ms).map(([lugar, x]) => {
       const pontos = x.p.map(p => {
         const [id, m] = p.split("|"), dica = m === "?" ? "um salto deste trecho não se identificou" : m === "d" ? "deduzido pelo tempo, sem nome no caminho" : "";

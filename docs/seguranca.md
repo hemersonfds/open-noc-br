@@ -13,6 +13,7 @@
 - O painel lê o Zabbix com uma chave que só pode chamar nove consultas. Não cria, não apaga, não executa.
 - A API só responde às rotas escritas em `noc/servidor.py`. O que não está na lista não existe.
 - O painel não devolve endereço IP, nem em mensagem de erro.
+- A senha do banco só chega ao banco, ao Zabbix e ao contêiner `copia`, que não tem internet. O token do Telegram só chega ao provisionamento e ao contêiner `resumo`.
 - Os proxies falam com o servidor sem criptografia, porque estão na mesma máquina, numa rede interna do Docker. Não separe um proxy em outra máquina sem configurar isso.
 
 ## Nunca exponha o Zabbix
@@ -31,4 +32,4 @@ Nem a tela (8081), nem as portas 10050 e 10051. Ele guarda o desenho da sua rede
 
 ## O que não pode ir para o Git
 
-`.env`, `noc.yaml`, `compose.links.yml` e a cópia do banco (`noc.copia`) já são ignorados. Antes de publicar uma cópia sua, ligue a [trava](contribuir.md).
+`.env`, `noc.yaml`, `compose.links.yml` e a pasta `copias/` já são ignorados. Antes de publicar uma cópia sua, ligue a [trava](contribuir.md).

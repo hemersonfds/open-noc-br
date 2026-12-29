@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="soft">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Auditoria dos links</title>
+  <script src="/idioma.js?v={{V}}"></script>
+  <link rel="icon" href="/icone.svg?v={{V}}">
+  <link rel="stylesheet" href="/estilo.css?v={{V}}">
+</head>
+<body>
+  <header class="topbar aud-topo">
+    <div class="brand"><strong data-nome>NOC</strong><small>Auditoria dos links</small></div>
+    <div class="actions"><button type="button" class="chip" id="idioma" data-sem-traducao title="Mudar o idioma / Change language"><span data-idioma-nome>English</span></button><a class="chip" href="/">Voltar ao painel</a></div>
+  </header>
+  <p class="demo-aviso" id="demoAviso" role="note" hidden><strong>Demonstração.</strong> Links, medidas e alertas desta tela são inventados: nada aqui foi medido.</p>
+
+  <main class="aud">
+    <div class="intro">
+      <h1>O link entrega o que prometeu?</h1>
+      <p>Velocidade, resposta, variação, perda e tempo no ar de cada link, comparados com metas fixas de qualidade para banda larga.</p>
+    </div>
+    <div class="controles">
+      <div class="seg" id="janelas" role="group" aria-label="Período">
+        <button type="button" data-v="12h" aria-pressed="false">12 h</button>
+        <button type="button" data-v="24h" aria-pressed="true">24 h</button>
+        <button type="button" data-v="7d" aria-pressed="false">7 dias</button>
+      </div>
+      <div class="seg" id="filtros" role="group" aria-label="Horário">
+        <button type="button" data-v="horario" aria-pressed="true">Das 10h às 22h</button>
+        <button type="button" data-v="dia" aria-pressed="false">Dia inteiro</button>
+      </div>
+      <small id="gerado"></small>
+      <div class="fim">
+        <button type="button" class="chip" id="atualizar">Atualizar</button>
+        <button type="button" class="chip" id="imprimir">Imprimir ou salvar em PDF</button>
+      </div>
+    </div>
+    <div class="resumo" id="resumo"></div>
+    <div id="links" style="display:grid;gap:1rem"><p class="empty">Calculando os indicadores.</p></div>
+    <section class="panel metodo">
+      <h3>De onde vêm as metas e os números</h3>
+      <ul>
+        <li><b>As metas</b> são as da fase final da Resolução Anatel 574/2011, que mediam das 10h às 22h. Ela foi revogada pela Resolução 717/2019: hoje a Anatel calcula índices próprios. As metas antigas seguem aqui por serem públicas e fáceis de conferir.</li>
+        <li><b>Velocidade e variação:</b> dos testes de velocidade. Na velocidade instantânea, cada teste precisa entregar 40% do contratado, em 95% dos testes; na média, 80%.</li>
+        <li><b>Resposta e perda:</b> do ping contínuo até os endereços de referência do noc.yaml, sempre o melhor deles.</li>
+        <li><b>No ar:</b> leituras em que pelo menos uma referência respondeu. Queda mais curta que o intervalo entre leituras pode passar sem ser vista.</li>
+        <li><b>Manutenção</b> marcada no Zabbix para o link sai de todas as contas.</li>
+      </ul>
+      <p class="note">Isto é uma conferência feita por você, não a medição oficial da Anatel. Serve para acompanhar o link e para levar números a uma conversa com a operadora.</p>
+    </section>
+  </main>
+
+  <script src="/config.js?v={{V}}"></script>
+  <script src="/auditoria.js?v={{V}}"></script>
+</body>
+</html>

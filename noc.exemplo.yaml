@@ -24,12 +24,14 @@ links:
   - id: fibra                     # letras minúsculas, números e hífen; não mude depois de instalar
     nome: Fibra
     cor: "#a855f7"
+    tecnologia: fibra             # fibra, cabo, radio, movel, satelite ou outra; muda a régua da auditoria
     contratado: {download: 500, upload: 250}     # Mbps; apague a linha se não houver
     saida: {tipo: comum}
 
   - id: reserva
     nome: Link reserva
     cor: "#10d99a"
+    tecnologia: movel
     contratado: {download: 300, upload: 150}
     avaliar_velocidade: false     # 5G e satélite variam muito: mostra o número sem dar nota ruim
     saida: {tipo: comum}
@@ -63,8 +65,16 @@ alertas:
   perda_pct: 20
   ping_ms: 400                    # ping alto de um destino (média de 5 min)
 
-# O que cada link testa com ping. "lugar" põe o destino no mapa; "rota: true" mede o caminho uma vez por dia.
-# Sites grandes respondem do ponto mais perto de você: para eles use o lugar "brasil" (ou deixe sem lugar).
+# Cópia do banco na pasta copias/, conferida e com alerta se falhar. Copie essa pasta para fora deste computador.
+copia:
+  ligada: true
+  as: "03:30"
+  guardar: 7                      # quantas cópias ficam
+
+# O que cada link testa com ping. "lugar" põe o destino no mapa; sem ele o NOC procura uma cidade no nome
+# ("Provedor X Curitiba"). Se ele errar, escreva o lugar certo, ou "lugar: nenhum".
+# "rota: true" mede o caminho até lá uma vez por dia.
+# Sites grandes respondem do ponto mais perto de você: para eles use o lugar "brasil" (ou "nenhum").
 destinos:
   - {nome: Google, endereco: www.google.com, grupo: Nuvem e trabalho, lugar: brasil}
   - {nome: Cloudflare, endereco: www.cloudflare.com, grupo: Nuvem e trabalho, lugar: brasil}
@@ -101,3 +111,4 @@ destinos:
 telegram:
   ligado: false
   gravidade_minima: 3             # 2 atenção, 3 moderado, 4 importante, 5 crítico
+  resumo_velocidade: []           # ["08:00", "20:00"] manda a velocidade de cada link nessas horas; "sempre", depois de cada rodada
