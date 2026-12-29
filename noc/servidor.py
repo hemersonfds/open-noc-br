@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import config
+from . import config, consultas
 from .leitura import IPV4, Guardado, Leitor
 from .zabbix import ErroZabbix, Zabbix
 
@@ -30,6 +30,10 @@ SEGURANCA = {
 class Aplicacao:
     def __init__(self, cfg, zabbix, demo=False):
         self.leitor, self.demo = Leitor(cfg, zabbix), demo
+        self.testes = None
+        if cfg["looking_glass"]["na_tela"]:
+            from .demo import ConsultasDemo
+            self.testes = ConsultasDemo(cfg) if demo else consultas.Cliente("painel")
         L = self.leitor
         por_horas = lambda f, opcoes, s: {h: Guardado(lambda h=h: f(h), s) for h in opcoes}  # noqa: E731
         self.rotas = {
@@ -59,8 +63,19 @@ class Aplicacao:
                 self.arquivos[nome] = self.arquivos[nome].replace(b"{{V}}", self.versao.encode())
         self.zip = {}
 
+    def testar(self, pedido=None, consulta=""):
+        """Looking glass. A única coisa que o painel aceita pedir, e só com looking_glass, na_tela: true."""
+        try:
+            if pedido is not None:
+                return 200, {"id": self.testes.pedir(str(pedido.get("tipo")), str(pedido.get("alvo") or "")[:300])}
+            return 200, self.testes.resultado((parse_qs(consulta).get("id") or [""])[0][:40])
+        except consultas.ErroConsulta as e:
+            return 400, {"erro": str(e)}
+
     def api(self, caminho, consulta):
         """(status, corpo, idade)"""
+        if caminho == "/api/testar" and self.testes:
+            return *self.testar(consulta=consulta), 0
         if caminho.startswith("/api/link/"):
             guardado = self.detalhes.get(unquote(caminho[len("/api/link/"):]))
         else:
@@ -132,6 +147,27 @@ class Pedido(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def do_POST(self):
+        """Só existe para o looking glass. O cabeçalho próprio impede que outro site, aberto no mesmo navegador, mande testes por aqui."""
+        self.close_connection = True
+        n = self.headers.get("Content-Length", "")
+        status, valor = 404, {"erro": "não existe"}
+        try:
+            if urlsplit(self.path).path == "/api/testar" and self.app.testes:
+                status, valor = 400, {"erro": "pedido inválido"}
+                if self.headers.get("X-NOC") == "testar" and n.isascii() and n.isdigit() and int(n) <= 1000:
+                    d = json.loads(self.rfile.read(int(n)))
+                    if isinstance(d, dict):
+                        status, valor = self.app.testar(d)
+        except ValueError:
+            pass
+        except OSError:
+            return
+        try:
+            self._enviar(status, json.dumps(valor, ensure_ascii=False).encode(), "application/json", {"Cache-Control": "no-store", "Connection": "close"})
+        except OSError:
+            pass
+
 
 class Servidor(ThreadingHTTPServer):
     daemon_threads, request_queue_size = True, 64
@@ -152,6 +188,21 @@ def esperar_token(caminho):
         time.sleep(3)
 
 
+def acompanhar_o_bot(zabbix, pausa=5):
+    """O bot mudou os destinos: monta o painel de novo com a lista nova, sem derrubar quem está com ele aberto."""
+    marca = config.do_bot()[1]
+    while True:
+        time.sleep(pausa)
+        nova = config.do_bot()[1]
+        if nova != marca:
+            marca = nova
+            try:
+                Pedido.app = Aplicacao(config.ler(), zabbix)
+                print("lista de destinos atualizada pelo bot", flush=True)
+            except Exception as e:  # noqa: BLE001  com a lista ruim, segue a que estava
+                print("não consegui usar a lista do bot (%s)" % type(e).__name__, file=sys.stderr, flush=True)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--demo", action="store_true", help="dados inventados, sem Zabbix")
@@ -168,6 +219,8 @@ def main():
     else:
         zabbix = Zabbix(os.environ.get("ZABBIX_API", "http://zabbix-web:8080/api_jsonrpc.php"), esperar_token(Path(os.environ.get("NOC_TOKEN", "/segredos/token"))))
     Pedido.app = Aplicacao(cfg, zabbix, o.demo)
+    if cfg["telegram"]["comandos"] and not o.demo:
+        threading.Thread(target=acompanhar_o_bot, args=(zabbix,), daemon=True).start()
     s = Servidor((o.endereco, o.porta), Pedido)
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=s.shutdown).start())
     print("painel no ar na porta %d%s: %d link(s), %d destino(s)" % (o.porta, " (DEMONSTRAÇÃO, dados inventados)" if o.demo else "", len(cfg["links"]), len(cfg["destinos"])), flush=True)

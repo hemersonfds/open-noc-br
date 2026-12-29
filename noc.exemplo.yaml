@@ -139,3 +139,9 @@ telegram:
   ligado: false
   gravidade_minima: 3             # 2 atenção, 3 moderado, 4 importante, 5 crítico
   resumo_velocidade: []           # ["08:00", "20:00"] manda a velocidade de cada link nessas horas; "sempre", depois de cada rodada
+  comandos: false                 # true: o bot acrescenta e tira destinos do ping, só para quem estiver no .env (docs/bot.md)
+
+# Looking glass: ping e rota de um endereço qualquer, medidos na hora por cada link (docs/bot.md).
+looking_glass:
+  ligado: false                   # true: pelo bot, se os comandos dele estiverem ligados
+  na_tela: false                  # true: também pelo painel, para qualquer pessoa que o abra (ele não tem senha)

@@ -39,6 +39,7 @@ home_assistant:
     - {nome: Umidade do rack, entidade: sensor.rack_umidade, unidade: "%"}
 adguard: {endereco: http://192.0.2.10:3000}
 clima: {cidade: sao-paulo}
+looking_glass: {ligado: true, na_tela: true}
 sinais:
   - {link: principal, leitor: home_assistant, tipo: fibra, medidas: {rx: sensor.fibra_rx, tx: sensor.fibra_tx}}
   - {link: reserva, leitor: home_assistant, tipo: cabo, medidas: {rx: sensor.cabo_rx, snr: sensor.cabo_snr, tx: sensor.cabo_tx, canais: sensor.cabo_canais, erros: sensor.cabo_erros}}

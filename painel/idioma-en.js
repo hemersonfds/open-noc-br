@@ -76,6 +76,7 @@
     "Geral": "General",
     "Estado": "State",
     "Situação": "Status",
+    "Tipo": "Type",
     "Destino": "Destination",
     "Destinos": "Destinations",
     "Medida": "Measure",
@@ -85,7 +86,7 @@
     "Contratado": "Contracted",
     "Operadora": "Provider",
     "Velocidade": "Speed",
-    "Resposta": "Response",
+    "Resposta": "Reply",
     "Perda": "Loss",
     "Perda de pacotes": "Packet loss",
     "Quedas": "Drops",
@@ -299,6 +300,16 @@
     "{0} fora do normal": "{0} abnormal",
     "Chuva": "Rain",
     "Chuva forte": "Heavy rain",
+    "Teste na hora": "Test right now",
+    "TESTE NA HORA": "TEST RIGHT NOW",
+    "Testar um endereço por cada link": "Test an address through each link",
+    "Pronto": "Ready",
+    "Endereço para testar": "Address to test",
+    "Tipo de teste": "Kind of test",
+    "Testar": "Test",
+    "Rota": "Route",
+    "Só endereços da internet. Cada teste vale para este momento e não fica guardado.": "Internet addresses only. Each test is a snapshot and is not stored.",
+    "{0} sem resposta": "{0} without a reply",
     /* ---------------- nucleo.js */
     "Leitura de {0}:{1}": "Reading from {0}:{1}",
     "Leitura de {0}/{1} {2}:{3}": "Reading from {0}/{1} {2}:{3}",
@@ -321,7 +332,6 @@
     "Sim": "Yes",
     "nenhum": "none",
     "nenhuma": "none",
-    "Tipo": "Type",
     "Grupo": "Group",
     "Grupos": "Groups",
     "Leitura": "Reading",
@@ -463,6 +473,7 @@
     "Quando tantos destinos falham pelo mesmo link, o mais provável é o próprio link": "When so many destinations fail through the same link, the link itself is the most likely cause",
     "{0}% de perda": "{0}% loss",
     "Carregando": "Charging",
+    "o destino": "the destination",
     /* ---------------- app.js */
     "Noite": "Night",
     "Link copiado": "Link copied",
@@ -599,6 +610,8 @@
     "não responde": "not responding",
     "Direto do servidor": "Straight from the server",
     "Direto do servidor ({0})": "Straight from the server ({0})",
+    "Não respondeu": "No reply",
+    "não respondeu": "no reply",
     /* ---------------- gaveta.js */
     "Copiar link deste alerta": "Copy link to this alert",
     "Desconhecida": "Unknown",
@@ -691,6 +704,7 @@
     "Criptografia": "Encryption",
     "Informação": "Information",
     "Consultas": "Queries",
+    "Não chegou": "Did not arrive",
     /* ---------------- graficos.js */
     "Mín {0} · máx {1} desde {2}:{3}": "Min {0} · max {1} since {2}:{3}",
     "Mín {0} · máx {1}": "Min {0} · max {1}",
@@ -908,6 +922,17 @@
     "Clima": "Weather",
     "céu obstruído": "obstructed sky",
     "sinal recebido": "received signal",
+    /* ---------------- testar.js */
+    "Medindo": "Measuring",
+    "Medindo...": "Measuring...",
+    "Pedindo o teste a cada link...": "Asking each link for the test...",
+    "Mais rápida": "Fastest",
+    "Mais lenta": "Slowest",
+    "rede interna": "internal network",
+    "roteador sem nome": "unnamed router",
+    "Todos responderam": "All replied",
+    "Não testado": "Not tested",
+    "Não deu para fazer o teste agora.": "The test could not be run right now.",
     /* ---------------- mapa.js */
     "Tentando de novo": "Trying again",
     "Berlim": "Berlin",
@@ -1262,7 +1287,15 @@
     "sinal enviado, canal mais forte": "sent signal, strongest channel",
     "sinal enviado": "sent signal",
     "5G, força do sinal (RSRP)": "5G signal strength (RSRP)",
-    "4G, força do sinal (RSRP)": "4G signal strength (RSRP)"
+    "4G, força do sinal (RSRP)": "4G signal strength (RSRP)",
+    "Só vale endereço da internet, em IPv4.": "Only internet addresses are tested, over IPv4.",
+    "só vale endereço da internet, em IPv4": "only internet addresses are tested, over IPv4",
+    "Muitos pedidos seguidos; espere um minuto.": "Too many requests in a row; wait a minute.",
+    "O serviço de testes não respondeu.": "The test service did not answer.",
+    "esse nome não existe, ou não tem IPv4": "that name does not exist, or has no IPv4",
+    "o coletor deste link não respondeu a tempo": "this link's collector did not answer in time",
+    "este link está no meio do teste de velocidade ou de rotas; tente daqui a pouco": "this link is in the middle of a speed or route test; try again shortly",
+    "o ping não rodou": "the ping did not run"
   };
   for (var k in D) I.dict[k] = D[k];
 

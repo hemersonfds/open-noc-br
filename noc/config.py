@@ -1,4 +1,5 @@
 """Lê e confere o noc.yaml. Todo o resto do projeto parte daqui: nada mais sabe quantos links existem nem como se chamam."""
+import hashlib
 import ipaddress
 import json
 import os
@@ -417,7 +418,7 @@ def segredos_do_sinal(s):
 
 def validar(d):
     """Devolve a configuração completa, com os padrões preenchidos, ou explica o que está errado."""
-    _so(d, ["nome", "fuso", "painel", "zabbix", "origem", "links", "rede", "referencias", "medicao", "alertas", "copia", "destinos", "telegram", *MODULOS], "noc.yaml")
+    _so(d, ["nome", "fuso", "painel", "zabbix", "origem", "links", "rede", "referencias", "medicao", "alertas", "copia", "destinos", "telegram", "looking_glass", *MODULOS], "noc.yaml")
     nome = str(d.get("nome") or "Meu NOC").strip()[:60]
     fuso = str(d.get("fuso") or "America/Sao_Paulo")
     try:
@@ -460,9 +461,15 @@ def validar(d):
     if servidor and (programa != "librespeed" or not re.fullmatch(r"https?://[A-Za-z0-9.:-]+(/[\w./-]*)?", str(servidor))):
         raise ErroConfig("medicao, servidor_velocidade: é o endereço de um servidor LibreSpeed, como https://velocidade.exemplo.com")
     a = _so(d.get("alertas") or {}, ["leituras", "perda_pct", "ping_ms"], "alertas")
-    t = _so(d.get("telegram") or {}, ["ligado", "gravidade_minima", "resumo_velocidade"], "telegram")
-    if not isinstance(t.get("ligado", False), bool):
-        raise ErroConfig("telegram, ligado: é true ou false")
+    t = _so(d.get("telegram") or {}, ["ligado", "gravidade_minima", "resumo_velocidade", "comandos"], "telegram")
+    lg = _so(d.get("looking_glass") or {}, ["ligado", "na_tela"], "looking_glass")
+    for onde, bloco, campo in (("telegram", t, "ligado"), ("telegram", t, "comandos"), ("looking_glass", lg, "ligado"), ("looking_glass", lg, "na_tela")):
+        if not isinstance(bloco.get(campo, False), bool):
+            raise ErroConfig("%s, %s: é true ou false" % (onde, campo))
+    if t.get("comandos") and not t.get("ligado"):
+        raise ErroConfig("telegram, comandos: só funciona com ligado: true")
+    if lg.get("na_tela") and not lg.get("ligado"):
+        raise ErroConfig("looking_glass, na_tela: só funciona com ligado: true")
     resumo = t.get("resumo_velocidade") or []
     if resumo != "sempre":
         if not isinstance(resumo, list) or len(resumo) > 24:
@@ -483,13 +490,40 @@ def validar(d):
         "copia": {"ligada": k.get("ligada", True), "as": _hora(k.get("as", "03:30"), "copia, as"), "guardar": _numero(k.get("guardar", 7), "copia, guardar", 1, 365, True)},
         "destinos": destinos,
         "telegram": {"ligado": t.get("ligado", False), "gravidade_minima": _numero(t.get("gravidade_minima", 3), "telegram, gravidade_minima", 0, 5, True),
-                     "resumo_velocidade": resumo},
+                     "resumo_velocidade": resumo, "comandos": t.get("comandos", False)},
+        "looking_glass": {"ligado": lg.get("ligado", False), "na_tela": lg.get("na_tela", False)},
         "roteador": roteador, "aparelhos": _aparelhos(d.get("aparelhos"), links, roteador), "proxmox": _proxmox(d.get("proxmox")), "nobreak": _nobreak(d.get("nobreak")),
         "home_assistant": casa, "adguard": _adguard(d.get("adguard")), "sinais": _sinais(d.get("sinais"), links, casa), "clima": _clima(d.get("clima")),
     }
 
 
-def ler(caminho=None):
+def do_bot():
+    """O que o bot mudou na lista de destinos: ({"novos": [...], "fora": [chaves]}, marca). O noc.yaml nunca é reescrito."""
+    vazio, p = {"novos": [], "fora": []}, os.environ.get("NOC_DESTINOS")
+    try:
+        bruto = Path(p).read_bytes() if p else b""
+        d = json.loads(bruto) if bruto else vazio
+        if not all(isinstance(d[k], list) for k in vazio):
+            raise ValueError
+    except FileNotFoundError:
+        bruto, d = b"", vazio
+    except (OSError, ValueError, KeyError, TypeError):
+        print("aviso: não entendi %s; sigo só com os destinos do noc.yaml" % p, flush=True)
+        bruto, d = b"", vazio
+    return d, hashlib.sha256(bruto).hexdigest()[:12]
+
+
+def juntar(destinos, bot):
+    """Os destinos do noc.yaml com as mudanças do bot. Nome repetido: vale o do noc.yaml."""
+    if not isinstance(destinos, list):
+        return destinos
+    nome = lambda x: chave(x.get("nome") or "") if isinstance(x, dict) else ""  # noqa: E731
+    base = [x for x in destinos if nome(x) not in bot["fora"]]
+    return base + [x for x in bot["novos"] if nome(x) not in map(nome, base)]
+
+
+def arquivo(caminho=None):
+    """O noc.yaml como está escrito, sem conferir nem juntar nada."""
     p = Path(caminho or os.environ.get("NOC_CONFIG") or "noc.yaml")
     try:
         texto = p.read_text(encoding="utf-8-sig")
@@ -499,7 +533,19 @@ def ler(caminho=None):
         d = yaml.safe_load(texto)
     except yaml.YAMLError as e:
         raise ErroConfig("%s não é um YAML válido: %s" % (p.name, " ".join(str(e).split()))) from None
-    return validar(d or {})
+    return d or {}
+
+
+def ler(caminho=None):
+    d = arquivo(caminho)
+    if isinstance(d, dict) and isinstance(d.get("telegram"), dict) and d["telegram"].get("comandos") is True:
+        try:
+            return validar(dict(d, destinos=juntar(d.get("destinos"), do_bot()[0])))
+        except ErroConfig as e:
+            certo = validar(d)               # se o erro for do próprio noc.yaml, é ele que aparece
+            print("aviso: as mudanças do bot não combinam mais com o noc.yaml (%s); sigo sem elas" % e, flush=True)
+            return certo
+    return validar(d)
 
 
 # Nomes no Zabbix, num lugar só: quem provisiona, quem coleta e quem lê usam estes.

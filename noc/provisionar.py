@@ -3,11 +3,13 @@
 Pode rodar quantas vezes quiser: só cria o que falta e só altera o que está diferente. Link ou destino que saiu do noc.yaml é
 desativado, não apagado: o histórico fica, e ele volta a funcionar se voltar ao arquivo.
 """
+import argparse
 import hashlib
 import json
 import os
 import secrets
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -235,7 +237,7 @@ class Provisionador:
         sobra = [h for host, h in existem.items() if host not in quero and h["status"] == "0"]
         if sobra:
             z.chamar("host.massupdate", {"hosts": [{"hostid": h["hostid"]} for h in sobra], "status": 1})
-        for texto, n in (("host(s) criado(s)", criados), ("host(s) ajustado(s)", mudados), ("host(s) fora do noc.yaml: desativado(s), com o histórico guardado", len(sobra))):
+        for texto, n in (("host(s) criado(s)", criados), ("host(s) ajustado(s)", mudados), ("host(s) que saíram da lista: desativado(s), com o histórico guardado", len(sobra))):
             if n:
                 self.diz("%d %s" % (n, texto))
 
@@ -383,7 +385,19 @@ def entrar(url, senha, prazo=900):
     return z, True
 
 
-def main():
+def um_por_vez():
+    """O provisionar e o aplicador podem subir juntos: o segundo espera o primeiro. Vale até o programa soltar ou terminar."""
+    try:
+        import fcntl
+        f = open(Path(os.environ.get("NOC_TOKEN", "/segredos/token")).with_name("trava"), "w")
+        fcntl.flock(f, fcntl.LOCK_EX)
+        return f
+    except (ImportError, OSError):
+        return None
+
+
+def provisionar():
+    trava = um_por_vez()
     try:
         cfg = C.ler()
         z, primeira = entrar(os.environ.get("ZABBIX_API", "http://zabbix-web:8080/api_jsonrpc.php"), os.environ["ZABBIX_ADMIN_SENHA"])
@@ -407,9 +421,49 @@ def main():
             z.chamar("user.logout", [])
         print("Zabbix pronto: %d link(s), %d destino(s)%s" % (len(cfg["links"]), len(cfg["destinos"]), "" if p.feito else "; nada mudou"), flush=True)
     except C.ErroConfig as e:
-        sys.exit("Configuração: %s" % e)
+        return "Configuração: %s" % e
     except ErroZabbix as e:
-        sys.exit("Zabbix: %s" % e)
+        return "Zabbix: %s" % e
+    finally:
+        if trava:
+            trava.close()
+    return ""
+
+
+def vigiar(pasta, pausa=2):
+    """O "aplicador": quando o bot muda a lista de destinos, põe a mudança no Zabbix e deixa o resultado ao lado, para o bot contar."""
+    estado, espera = pasta / "aplicado.json", 0
+    try:
+        ultimo = json.loads(estado.read_text(encoding="utf-8"))
+        feita = "" if ultimo["erro"] else ultimo["marca"]
+    except (OSError, ValueError, KeyError, TypeError):
+        feita = hashlib.sha256(b"").hexdigest()[:12]          # o bot ainda não mudou nada
+    print("aplicador no ar", flush=True)
+    while True:
+        marca = C.do_bot()[1]
+        if marca != feita and time.monotonic() >= espera:
+            erro = provisionar()
+            f, novo = tempfile.mkstemp(dir=pasta)
+            with os.fdopen(f, "w", encoding="utf-8") as f:
+                json.dump({"marca": marca, "erro": "o Zabbix não aceitou" if erro else ""}, f)
+            os.chmod(novo, 0o644)
+            os.replace(novo, estado)
+            if erro:
+                print(erro, flush=True)
+                espera = time.monotonic() + 60         # tenta de novo daqui a um minuto
+            else:
+                feita = marca
+        time.sleep(pausa)
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--vigiar", action="store_true", help="fica no ar e aplica o que o bot mudar")
+    if a.parse_args().vigiar:
+        return vigiar(Path(os.environ["NOC_DESTINOS"]).parent)
+    erro = provisionar()
+    if erro:
+        sys.exit(erro)
 
 
 if __name__ == "__main__":

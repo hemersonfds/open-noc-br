@@ -6,6 +6,7 @@
 /compose.links.yml
 *.novo
 /copias/
+/bot/
 *.sql
 *.sql.gz
 *.copia

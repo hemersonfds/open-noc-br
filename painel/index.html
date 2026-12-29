@@ -215,6 +215,19 @@
         <p class="note" id="icmpDiscarded" hidden></p>
         <p class="note" id="icmpNote"></p>
       </article>
+      <article class="panel" id="testPanel" hidden>
+        <div class="panel-head">
+          <div><small>TESTE NA HORA</small><h3>Testar um endereço por cada link</h3></div>
+          <span class="state-tag" id="testState">Pronto</span>
+        </div>
+        <form id="testForm" class="test-form">
+          <input id="testAlvo" type="text" maxlength="253" placeholder="www.example.com" aria-label="Endereço para testar" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div class="seg" id="testTipo" role="group" aria-label="Tipo de teste"></div>
+          <button type="submit" id="testBotao">Testar</button>
+        </form>
+        <div id="testCorpo"></div>
+        <p class="note">Só endereços da internet. Cada teste vale para este momento e não fica guardado.</p>
+      </article>
       <div class="icmp-charts">
         <article class="panel">
           <div class="panel-head">
@@ -332,6 +345,7 @@
   <script src="/servicos.js?v={{V}}"></script>
   <script src="/rotas.js?v={{V}}"></script>
   <script src="/modulos.js?v={{V}}"></script>
+  <script src="/testar.js?v={{V}}"></script>
   <script src="/app.js?v={{V}}"></script>
 </body>
 </html>

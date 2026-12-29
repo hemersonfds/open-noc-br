@@ -23,7 +23,7 @@ FPING4 = '#!/bin/sh\nexec /usr/sbin/fping -4 "$$@"\n'
 def compose(cfg):
     """O pedaço do Docker Compose que depende dos links. JSON é YAML válido, então não há o que escapar errado."""
     servicos, volumes = {}, {}
-    m = cfg["medicao"]
+    m, painel, provisionar = cfg["medicao"], {"environment": {}}, {"environment": {}}
     programa = m["programa_velocidade"] if m["velocidade_a_cada"] else "nenhum"
     por_rede = any(l["saida"]["tipo"] == "rede" for l in cfg["links"])
     for l in cfg["links"]:
@@ -73,10 +73,29 @@ def compose(cfg):
             "networks": {"interna": {}, "saida": {}}, "user": "1000:1000", "read_only": True, "tmpfs": ["/tmp:exec,mode=1777"], "cap_drop": ["ALL"],
             "environment": dict({"NOC_CONFIG": "/noc.yaml", "NOC_VERSAO": "${NOC_VERSAO}"}, **{n: "${%s:-}" % n for n in segredos_dos_sinais(cfg) + da_casa}),
             "volumes": ["./noc.yaml:/noc.yaml:ro"], "depends_on": {"zabbix-server": {"condition": "service_started"}}}
+    lg, bot, pasta = cfg["looking_glass"], cfg["telegram"]["comandos"], "/bot/destinos.json"
+    chave = {"NOC_CHAVE_CONSULTAS": "${NOC_CHAVE_CONSULTAS}"}
+    nucleo = {"image": "open-noc-br-nucleo", "build": {"context": ".", "target": "nucleo"}, "restart": "unless-stopped", "init": True, "user": "1000:1000", "read_only": True, "cap_drop": ["ALL"]}
+    if lg["ligado"]:
+        servicos["consultas"] = dict(nucleo, command=["python", "-m", "noc.consultas"], networks={"interna": {}}, environment=dict(chave, NOC_CONFIG="/noc.yaml", NOC_VERSAO="${NOC_VERSAO}"), volumes=["./noc.yaml:/noc.yaml:ro"])
+        for l in cfg["links"]:
+            servicos["coletor-" + l["id"]]["environment"].update(chave)
+        if lg["na_tela"]:
+            painel["environment"].update(chave)
+    if bot:
+        # o bot fala com a internet e não tem senha nenhuma do Zabbix; o aplicador tem a senha e não tem internet. Entre os dois, só a pasta bot/
+        servicos["bot"] = dict(nucleo, command=["python", "-m", "noc.bot"], networks={"interna": {}, "saida": {}}, volumes=["./noc.yaml:/noc.yaml:ro", "./bot:/bot"],
+                               environment=dict(chave if lg["ligado"] else {}, TELEGRAM_TOKEN="${TELEGRAM_TOKEN:-}", TELEGRAM_QUEM_PODE="${TELEGRAM_QUEM_PODE:-}", NOC_DESTINOS=pasta, NOC_CONFIG="/noc.yaml", NOC_VERSAO="${NOC_VERSAO}"))
+        servicos["aplicador"] = {"extends": {"file": "compose.noc.yml", "service": "provisionar"}, "command": ["python", "-m", "noc.provisionar", "--vigiar"], "restart": "unless-stopped", "init": True,
+                                 "environment": {"NOC_DESTINOS": pasta}, "volumes": ["./bot:/bot"], "depends_on": {"zabbix-web": {"condition": "service_started"}}}
+        for s in (painel, provisionar, *(servicos["coletor-" + l["id"]] for l in cfg["links"])):
+            s["environment"]["NOC_DESTINOS"] = pasta
+            s.setdefault("volumes", []).append("./bot:/bot:ro")
     log = {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}}
     for s in servicos.values():
         s["logging"] = log
     d = {"services": servicos, "volumes": volumes, "configs": {"fping4": {"content": FPING4}}}
+    d["services"].update({n: s for n, s in (("painel", painel), ("provisionar", provisionar)) if s["environment"]})
     if por_rede:
         r = cfg["rede"]
         d["networks"] = {"links": {"driver": "macvlan", "driver_opts": {"parent": r["placa"]}, "ipam": {"config": [{"subnet": r["faixa"], "gateway": r["roteador"]}]}}}
@@ -101,9 +120,11 @@ def env(cfg, atual, versao):
         "COMPOSE_PROJECT_NAME": a.get("COMPOSE_PROJECT_NAME") or "noc", "COMPOSE_PATH_SEPARATOR": ":", "COMPOSE_FILE": "compose.yml:compose.noc.yml:compose.links.yml", "COMPOSE_REMOVE_ORPHANS": "1",
         "NOC_VERSAO": versao, "FUSO": cfg["fuso"],
         "PAINEL_PORTA": ("0.0.0.0" if cfg["painel"]["abrir_na_rede"] else "127.0.0.1") + ":%d" % cfg["painel"]["porta"], "ZABBIX_PORTA": "127.0.0.1:%d" % cfg["zabbix"]["porta"]}
-    segredo = {"POSTGRES_PASSWORD": secrets.token_urlsafe(24), "ZABBIX_ADMIN_SENHA": secrets.token_urlsafe(18), "NOC_SAL": secrets.token_hex(24), "TELEGRAM_TOKEN": "", "TELEGRAM_CHAT": ""}
+    segredo = {"POSTGRES_PASSWORD": secrets.token_urlsafe(24), "ZABBIX_ADMIN_SENHA": secrets.token_urlsafe(18), "NOC_SAL": secrets.token_hex(24), "NOC_CHAVE_CONSULTAS": secrets.token_hex(24), "TELEGRAM_TOKEN": "", "TELEGRAM_CHAT": ""}
     segredo.update({s: "" for m, nomes in C.SEGREDOS.items() if cfg[m] for s in nomes})
     segredo.update({s: "" for s in segredos_dos_sinais(cfg)})
+    if cfg["telegram"]["comandos"]:
+        segredo["TELEGRAM_QUEM_PODE"] = ""
     segredo = {k: a.get(k) or v for k, v in segredo.items()}
     outros = {k: v for k, v in a.items() if k not in fixo and k not in segredo}
     linhas = ["# Senhas geradas neste computador. Não mande este arquivo para ninguém nem para o Git.", *("%s=%s" % x for x in segredo.items()),
@@ -126,6 +147,16 @@ def gravar(p, texto, modo):
     novo.replace(p)
 
 
+def pasta(nome, modo, dono, grupo):
+    p = RAIZ / nome
+    if not p.exists():
+        p.mkdir(mode=modo)
+        try:
+            os.chown(p, dono, grupo)
+        except (OSError, AttributeError):
+            pass                                          # pasta do Windows
+
+
 def main():
     arq = RAIZ / "noc.yaml"
     if not arq.exists():
@@ -139,13 +170,10 @@ def main():
     e = RAIZ / ".env"
     texto, falta_telegram = env(cfg, e.read_text(encoding="utf-8") if e.exists() else "", hashlib.sha256(arq.read_bytes()).hexdigest()[:12])
     links = compose(cfg)
-    copias = RAIZ / "copias"
-    if not copias.exists():          # senão o Docker cria, e a pasta fica do root
-        copias.mkdir(mode=0o700)
-        try:
-            os.chown(copias, RAIZ.stat().st_uid, RAIZ.stat().st_gid)
-        except (OSError, AttributeError):
-            pass
+    # senão o Docker cria, e a pasta fica do root
+    pasta("copias", 0o700, RAIZ.stat().st_uid, RAIZ.stat().st_gid)
+    if cfg["telegram"]["comandos"]:
+        pasta("bot", 0o755, 1000, 1000)          # é com este usuário que o bot roda
     gravar(e, texto, 0o600)
     gravar(RAIZ / "compose.links.yml", links, 0o644)
     if cfg["telegram"]["resumo_velocidade"] and not (cfg["telegram"]["ligado"] and cfg["medicao"]["velocidade_a_cada"]):
@@ -160,6 +188,12 @@ def main():
     if falta_telegram:
         print("aviso: o Telegram está ligado; preencha TELEGRAM_TOKEN e TELEGRAM_CHAT no .env antes de subir.")
     cheio = ler_env(texto)
+    if cfg["telegram"]["comandos"] and not cheio.get("TELEGRAM_QUEM_PODE"):
+        print("aviso: os comandos do bot estão ligados, mas ele não atende ninguém até você pôr o seu número em TELEGRAM_QUEM_PODE no .env (docs/bot.md).")
+    if cfg["looking_glass"]["ligado"] and not (cfg["looking_glass"]["na_tela"] or cfg["telegram"]["comandos"]):
+        print("aviso: o looking glass está ligado, mas ninguém pode usá-lo: ligue também na_tela ou os comandos do Telegram (docs/bot.md).")
+    if cfg["looking_glass"]["na_tela"]:
+        print("aviso: na_tela: true deixa qualquer pessoa que abra o painel mandar testes. O painel não tem senha: não o abra para a internet assim.")
     for m, s in modulos.faltam_segredos(cfg, cheio) + [("sinais", s) for s in segredos_dos_sinais(cfg) if not cheio.get(s)]:
         print("aviso: o módulo %s está ligado; preencha %s no .env antes de subir (docs/%s.md)." % (m, s, "sinais" if m == "sinais" else "modulos"))
     print("agora rode: docker compose up -d --build")

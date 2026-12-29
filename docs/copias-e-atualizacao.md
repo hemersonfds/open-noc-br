@@ -19,7 +19,7 @@ docker compose exec copia python -m noc.copia --uma-vez
 **Falta a sua parte: levar para fora deste computador.** Se o disco morrer, a pasta `copias/` morre junto. Copie para outro lugar:
 
 1. a pasta `copias/`, sempre;
-2. `noc.yaml` e `.env`, uma vez e quando mudarem. Sem o `.env` a cópia do banco perde a senha que a abre.
+2. `noc.yaml`, `.env` e a pasta `bot/` (se existir), uma vez e quando mudarem. Sem o `.env` a cópia do banco perde a senha que a abre.
 
 As cópias têm seus endereços e senhas embaralhadas: trate como segredo.
 

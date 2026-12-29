@@ -55,6 +55,8 @@ E o que ele faz com isso:
 
 E, se você tiver os equipamentos, os [módulos opcionais](docs/modulos.md): tráfego e volume de cada link pelo roteador, mapa da rede com o ping de cada aparelho e ponto de Wi-Fi, Proxmox, nobreak, AdGuard, sensores do Home Assistant, o tempo lá fora e o [sinal da fibra, do cabo, do 4G/5G ou da Starlink](docs/sinais.md). Todos nascem desligados.
 
+Também desligados de fábrica: um [bot do Telegram](docs/bot.md) que acrescenta e tira destinos do ping, só para quem você autorizar, e o looking glass, que mede na hora o ping e a rota de um endereço por cada link.
+
 Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 
 ## Documentação
@@ -64,6 +66,7 @@ Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 - [Fazer cada link sair pelo lugar certo](docs/saida-por-link.md)
 - [Módulos opcionais: roteador, rede local, Proxmox, nobreak, Home Assistant, AdGuard e clima](docs/modulos.md)
 - [Sinal das conexões: aparelhos aceitos e limites](docs/sinais.md)
+- [Comandos do bot e looking glass](docs/bot.md)
 - [Teste de velocidade: opções e limites](docs/velocidade.md)
 - [Segurança: o que fica aberto e o que não pode ficar](docs/seguranca.md)
 - [Cópia de segurança e atualização](docs/copias-e-atualizacao.md)
@@ -96,9 +99,10 @@ O projeto é novo. Até aqui ele rodou em computador, máquinas virtuais e simul
 
 - **Servidor e roteador físicos, com links de operadora de verdade.** A separação dos links foi testada em máquinas virtuais, com provedores simulados.
 - **pfSense e OpenWrt.** Os roteadores testados foram OPNsense, MikroTik e Linux. No OPNsense, as regras foram gravadas direto na configuração, não clicadas na tela.
-- **Telegram com um bot de verdade.** O aviso, a volta ao normal e o resumo da velocidade foram testados contra um Telegram simulado.
+- **Telegram com um bot de verdade.** O aviso, a volta ao normal, o resumo da velocidade e os comandos foram testados contra um Telegram simulado.
 - **Placa ARM, como o Raspberry Pi.** O coletor e os testes automáticos rodaram em ARM só por emulação.
 - **Os módulos opcionais com equipamento de verdade.** Roteador, Proxmox, nobreak, Home Assistant, AdGuard e os leitores de sinal foram testados contra programas que imitam cada um. O jeito de ligar o SNMP, o token e o NUT em [modulos.md](docs/modulos.md) segue a documentação de cada produto, mas ninguém ainda rodou esses passos num equipamento.
+- **A rota pelo looking glass num Linux com links de verdade.** O ping foi medido na internet; a rota, só no Docker Desktop, que esconde o caminho.
 - **Uso contínuo.** Ninguém deixou esta versão ligada por semanas.
 - **Firefox e Safari.** O painel só foi visto no Edge e no Chromium.
 

@@ -113,12 +113,16 @@ def caminhos(medidas, nomes, origem):
     return {k: v for k, (_, v) in melhor.items()}
 
 
+def tracar(ip):
+    """[[número, endereço ou "???", perda, melhor tempo]]"""
+    r = subprocess.run(["mtr", "-4", "--json", "-n", "-c", "4", "-i", "0.4", "-G", "1", "-m", "28", "--", ip], capture_output=True, text=True, timeout=60)
+    return [[h["count"], h["host"], round(h["Loss%"]), round(h["Best"], 1)] for h in json.loads(r.stdout)["report"]["hubs"]]
+
+
 def _traca(alvo):
     lugar, destino, endereco = alvo
     try:
-        ip = socket.getaddrinfo(endereco, None, socket.AF_INET, socket.SOCK_DGRAM)[0][4][0]
-        r = subprocess.run(["mtr", "-4", "--json", "-n", "-c", "4", "-i", "0.4", "-G", "1", "-m", "28", "--", ip], capture_output=True, text=True, timeout=60)
-        saltos = [[h["count"], h["host"], round(h["Loss%"]), round(h["Best"], 1)] for h in json.loads(r.stdout)["report"]["hubs"]]
+        saltos = tracar(socket.getaddrinfo(endereco, None, socket.AF_INET, socket.SOCK_DGRAM)[0][4][0])
     except Exception:  # noqa: BLE001  um destino ruim não derruba os outros
         saltos = []
     return [lugar, destino, saltos]

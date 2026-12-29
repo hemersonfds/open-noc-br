@@ -1,7 +1,7 @@
-"""O que o Zabbix não mede sozinho: velocidade, tempo até o primeiro byte, por onde o link sai e as rotas.
+"""O que o Zabbix não mede sozinho: velocidade, tempo até o primeiro byte, por onde o link sai, as rotas e os testes pedidos na hora.
 
 Roda um por link, dentro da mesma rede do proxy daquele link: tudo o que ele faz sai pela mesma internet.
-Entrega os números ao proxy pelo endereço local; não abre porta e não conhece senha nenhuma.
+Entrega os números ao proxy pelo endereço local; não abre porta e não conhece senha de nada.
 Uso: python -m noc.coletor ID_DO_LINK [--uma-vez vivo|navegacao|saida|velocidade|rotas]
 """
 import argparse
@@ -21,7 +21,8 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import config as C
-from . import rotas
+from . import medir, rotas
+from .consultas import Cliente, ErroConsulta
 from .zabbix import ErroZabbix, enviar
 
 PAGINA = ("www.google.com", "/generate_204")
@@ -109,7 +110,7 @@ def velocidade(cfg):
 
 
 def medir_rotas(cfg):
-    valor = rotas.medir(cfg)
+    valor = rotas.medir(C.ler())             # lido na hora: o bot pode ter tirado um destino
     if valor is None:
         raise OSError("poucas respostas: nada enviado")
     return {C.ROTAS: valor}
@@ -180,6 +181,29 @@ class Coletor:
             espera = (alvo - agora).total_seconds()
             time.sleep(espera if ok else min(espera, 1800))
 
+    def consultas(self):
+        """Looking glass: busca um pedido por vez na fila, mede e devolve."""
+        fila, avisou = Cliente("coletor"), False
+        while True:
+            try:
+                p = fila.proximo(self.link["id"])
+                avisou = False
+                if not p:
+                    continue
+                if self.pesado.acquire(timeout=3):        # junto com o teste de velocidade, um estragaria o outro
+                    try:
+                        r = medir.fazer(p, self.cfg)
+                    finally:
+                        self.pesado.release()
+                else:
+                    r = {"estado": "erro", "erro": "este link está no meio do teste de velocidade ou de rotas; tente daqui a pouco"}
+                fila.entregar(p["id"], self.link["id"], r)
+            except ErroConsulta as e:
+                if not avisou:
+                    print("consultas: %s" % e, flush=True)
+                    avisou = True
+                time.sleep(10)
+
     def esperar_proxy(self, prazo=900):
         """Na primeira vez o proxy cria o próprio banco antes de atender, e num disco lento isso leva minutos."""
         fim, avisou = time.monotonic() + prazo, False
@@ -203,6 +227,8 @@ class Coletor:
             threading.Thread(target=self.testes_de_velocidade, daemon=True).start()
         if self.cfg["medicao"]["rotas_as"] and any(d["rota"] for d in self.cfg["destinos"]):
             threading.Thread(target=self.medidas_de_rota, daemon=True).start()
+        if self.cfg["looking_glass"]["ligado"]:
+            threading.Thread(target=self.consultas, daemon=True).start()
         print("coletor do link %s no ar" % self.link["id"], flush=True)
         while self.sem_proxy < 6:
             time.sleep(10)

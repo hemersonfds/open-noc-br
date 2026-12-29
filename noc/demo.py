@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import config as C
+from .consultas import ErroConsulta, TIPOS, alvo
 
 HORA, DIA = 3600, 86400
 
@@ -387,3 +388,36 @@ class ZabbixDemo:
         h = self._hosts[0]
         return [{"maintenanceid": "1", "name": "Troca de cabo (exemplo)", "active_since": str(a - DIA), "active_till": str(a + DIA), "hosts": [{"hostid": h["hostid"], "host": h["host"], "name": h["name"]}], "hostgroups": [],
                  "timeperiods": [{"timeperiod_type": "0", "start_date": str(a - 6 * HORA), "period": "1800"}]}]
+
+
+class ConsultasDemo:
+    """O looking glass da demonstração: não testa nada, inventa o resultado a partir do que foi escrito."""
+
+    def __init__(self, cfg, relogio=time.time):
+        self.cfg, self.agora, self.pedidos = cfg, relogio, {}
+
+    def pedir(self, tipo, endereco, links=None):
+        if tipo not in TIPOS:
+            raise ErroConsulta("pedido inválido")
+        i = str(len(self.pedidos) % 200)         # guarda só os últimos
+        self.pedidos[i] = (tipo, alvo(endereco), self.agora())
+        return i
+
+    def resultado(self, i):
+        if i not in self.pedidos:
+            raise ErroConsulta("esse teste não existe mais")
+        tipo, quem, desde = self.pedidos[i]
+        links = [self._link(tipo, quem, n, l["id"]) if self.agora() - desde > 1.5 + n else {"id": l["id"], "estado": "medindo"} for n, l in enumerate(self.cfg["links"])]
+        return {"tipo": tipo, "pronto": all(l["estado"] == "pronto" for l in links), "links": links}
+
+    @staticmethod
+    def _link(tipo, quem, n, link):
+        ms = round(4 + 130 * _sorte("lg", quem) ** 2 + (0, 5, 9, 34)[n % 4] + 4 * _sorte("lg", quem, n), 1)
+        if tipo == "ping":
+            return {"id": link, "estado": "pronto", "perda": 0, "min": round(ms * 0.94, 1), "media": ms, "max": round(ms * 1.13, 1)}
+        nomes = ["", "borda-%d.provedor.example" % (n + 1), "", "nucleo-%d.transito.example" % (n + 3), "troca.example", quem if not quem[0].isdigit() else ""]
+        saltos = [{"n": 1, "situacao": "interno", "ms": 0.6, "perda": 0}]
+        for k, nome in enumerate(nomes[1:], 2):
+            saltos.append({"n": k, "nome": nome, "ms": round(ms * k / 6, 1), "perda": 0} if nome or k == 6 else {"n": k, "situacao": "mudo"})
+        saltos[-1]["destino"] = True
+        return {"id": link, "estado": "pronto", "chegou": True, "media": ms, "saltos": saltos}

@@ -49,7 +49,7 @@ Ela nasce desligada até você decidir sobre os termos da Ookla. Veja [velocidad
 Com LibreSpeed, o servidor do teste está longe. Com a Ookla, veja se a placa de rede ou o processador do servidor dão conta do link.
 
 **"Ping sem leitura: o nome do destino pode ter deixado de existir"**
-O endereço em `destinos` não resolve mais. Troque por outro no `noc.yaml`. Se acontecer com todos, o problema é o DNS que os medidores usam.
+O endereço em `destinos` não resolve mais. Troque por outro no `noc.yaml`, ou tire e ponha de novo [pelo bot](bot.md) se foi por lá que ele entrou. Se acontecer com todos, o problema é o DNS que os medidores usam.
 
 **A porta 8080 já está em uso**
 Troque `porta` em `painel` no `noc.yaml` e rode `preparar` e `up -d`. A da demonstração muda com `DEMO_PORTA=9000` no ambiente.

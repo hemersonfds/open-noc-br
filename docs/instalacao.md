@@ -76,6 +76,8 @@ docker compose exec resumo python -m noc.resumo --uma-vez
 
 Só com o Telegram ligado o servidor do Zabbix ganha acesso à internet.
 
+**Comandos.** O mesmo bot pode acrescentar e tirar destinos e testar um endereço por cada link: [bot.md](bot.md). Descubra o número da conversa (passo 1) antes de ligá-los, porque depois disso é o NOC que lê as mensagens e o `getUpdates` do navegador para de funcionar.
+
 ## Desinstalar
 
 `docker compose down` para tudo e guarda os dados. `docker compose down -v` apaga também o banco e todo o histórico, sem volta.
