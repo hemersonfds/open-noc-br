@@ -5,3 +5,4 @@ ef97c6f3c3717744e71ea986452599251c2f66105b84186fe7a364ebcb2279a6  conferência d
 ebba182d9bc9cda28f2e1c3be829d71acd2440d4794b7aa7998ce4e40e8a2f0f  conferência do librespeed-cli para arm64 (Dockerfile)
 df4cb1c069e1874edd31b4311f1884172cec0e10  versão exata do actions/checkout (.github/workflows/conferir.yml)
 192.168.100.1  endereço de fábrica de toda antena Starlink (docs/sinais.md)
+c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3  conferência das ferramentas de linha de comando do Android (android/Dockerfile)

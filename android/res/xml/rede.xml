@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- http é aceito porque o painel em casa não tem certificado; fora da rede local o aplicativo avisa antes.
+     "user" aceita a autoridade que a própria pessoa instalou no celular, como a do Caddy em casa. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome">Open NOC</string>
+    <string name="boas_vindas">Onde está o seu NOC?</string>
+    <string name="explica">Escreva o endereço que você usa para abrir o painel no navegador. Ele fica guardado só neste celular.</string>
+    <string name="exemplo">192.0.2.10:8080 ou noc.example.com</string>
+    <string name="abrir">Abrir</string>
+    <string name="ajuda">Em casa, o celular precisa estar no mesmo Wi-Fi do NOC, e o painel, aberto para a rede (abrir_na_rede: true no noc.yaml). De fora, use uma VPN ou um endereço https com senha.</string>
+    <string name="endereco_ruim">Não entendi o endereço. Escreva como 192.0.2.10:8080 ou noc.example.com.</string>
+    <string name="sem_cripto_titulo">Endereço sem proteção</string>
+    <string name="sem_cripto">Este endereço é da internet e começa com http. Quem estiver no caminho pode ver o que passa, inclusive a senha. Prefira https.</string>
+    <string name="abrir_assim">Abrir mesmo assim</string>
+    <string name="corrigir">Corrigir</string>
+    <string name="erro_titulo">Não consegui abrir o NOC</string>
+    <string name="erro_rede">O endereço %1$s não respondeu. Veja se o celular está na rede certa (Wi-Fi de casa ou VPN) e se o NOC está ligado.</string>
+    <string name="erro_nome">Não achei o endereço %1$s. Veja se está escrito certo e se há internet.</string>
+    <string name="erro_certificado">O certificado de %1$s não é confiável para este celular, então não abri. Se o certificado é seu, instale a autoridade dele no Android.</string>
+    <string name="erro_senha">O endereço %1$s só abre com usuário e senha.</string>
+    <string name="tentar">Tentar de novo</string>
+    <string name="trocar">Trocar de NOC</string>
+    <string name="atualizar">Atualizar a página</string>
+    <string name="sair">Sair</string>
+    <string name="senha_titulo">%1$s pede senha</string>
+    <string name="usuario">Usuário</string>
+    <string name="senha">Senha</string>
+    <string name="entrar">Entrar</string>
+    <string name="cancelar">Cancelar</string>
+    <string name="salvo">Arquivo salvo</string>
+    <string name="nao_salvo">Não consegui salvar o arquivo</string>
+    <string name="sem_app">Nenhum aplicativo abre este link</string>
+</resources>

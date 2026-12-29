@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A única permissão é a internet: o aplicativo não lê contatos, arquivos, localização nem nada do celular. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.hemersonfds.opennoc" android:versionCode="600" android:versionName="0.6.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="@string/nome" android:icon="@mipmap/icone" android:theme="@style/Tema" android:allowBackup="false"
+        android:networkSecurityConfig="@xml/rede" android:enableOnBackInvokedCallback="true" android:supportsRtl="false">
+        <!-- sem isto o WebView manda ao Google estatísticas de uso e a lista de falhas -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+        <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/atalhos" />
+        </activity>
+    </application>
+</manifest>

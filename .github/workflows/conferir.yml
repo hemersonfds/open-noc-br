@@ -22,6 +22,7 @@ jobs:
       - run: python3 -m venv .venv && .venv/bin/pip install -q pyyaml==6.0.3 tzdata==2026.6
       - run: .venv/bin/python -m unittest discover -s testes -p "testa_*.py"
       - run: for f in painel/*.js; do node --check "$f"; done
+      - run: javac -d /tmp/apk android/codigo/io/github/hemersonfds/opennoc/Endereco.java android/testes/TestaEndereco.java && java -cp /tmp/apk io.github.hemersonfds.opennoc.TestaEndereco
       - run: docker compose run --rm --build preparar && docker compose config -q
       - run: docker compose --profile demo up -d --build demo
       - run: curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8088/api/links

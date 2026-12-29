@@ -40,7 +40,7 @@ CHAVES = [
 ]
 SENHA = re.compile(r"""(?:senha|password|passwd|passwort|secret|segredo|token|api_?key|apikey|community|psk)[a-z_]*["']?\s*[:=]\s*(["']?)([^\s"',;)}\]]{6,})\1""", re.I)
 SENHA_LIVRE = re.compile(r"""^(?:[$%<{(*]|[A-Za-z_][\w.]*[(\[.]|(?:true|false|none|null|str|string)$)|^\W+$|\.\.\.$""", re.I)
-ARQUIVOS = re.compile(r"(?:^|/)(?:\.env(?!\.exemplo$)[^/]*|id_(?:rsa|ed25519|ecdsa)[^/]*|[^/]+\.(?:pem|key|p12|pfx|kdbx|pcap(?:ng)?|har|sqlite3?|db|sql|copia|gz|zip|7z|bak|log|xlsx?|docx?|pdf))$|^noc\.yaml$|^compose\.links\.yml$", re.I)
+ARQUIVOS = re.compile(r"(?:^|/)(?:\.env(?!\.exemplo$)[^/]*|id_(?:rsa|ed25519|ecdsa)[^/]*|[^/]+\.(?:pem|key|p12|pfx|jks|keystore|apk|kdbx|pcap(?:ng)?|har|sqlite3?|db|sql|copia|gz|zip|7z|bak|log|xlsx?|docx?|pdf))$|^noc\.yaml$|^compose\.links\.yml$", re.I)
 
 
 def git(*a, binario=False):

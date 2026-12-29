@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome">Open NOC</string>
+    <string name="boas_vindas">Where is your NOC?</string>
+    <string name="explica">Type the address you use to open the dashboard in a browser. It is stored on this phone only.</string>
+    <string name="exemplo">192.0.2.10:8080 or noc.example.com</string>
+    <string name="abrir">Open</string>
+    <string name="ajuda">At home, the phone must be on the same Wi-Fi as the NOC, and the dashboard open to the network (abrir_na_rede: true in noc.yaml). Away from home, use a VPN or an https address with a password.</string>
+    <string name="endereco_ruim">I could not read that address. Type it like 192.0.2.10:8080 or noc.example.com.</string>
+    <string name="sem_cripto_titulo">Unprotected address</string>
+    <string name="sem_cripto">This is an internet address starting with http. Anyone along the way can see the traffic, passwords included. Prefer https.</string>
+    <string name="abrir_assim">Open anyway</string>
+    <string name="corrigir">Fix it</string>
+    <string name="erro_titulo">Could not open the NOC</string>
+    <string name="erro_rede">%1$s did not answer. Check that the phone is on the right network (home Wi-Fi or VPN) and that the NOC is running.</string>
+    <string name="erro_nome">Could not find %1$s. Check the spelling and your connection.</string>
+    <string name="erro_certificado">This phone does not trust the certificate of %1$s, so it was not opened. If the certificate is yours, install its authority on Android.</string>
+    <string name="erro_senha">%1$s only opens with a user and password.</string>
+    <string name="tentar">Try again</string>
+    <string name="trocar">Change NOC</string>
+    <string name="atualizar">Reload the page</string>
+    <string name="sair">Exit</string>
+    <string name="senha_titulo">%1$s asks for a password</string>
+    <string name="usuario">User</string>
+    <string name="senha">Password</string>
+    <string name="entrar">Sign in</string>
+    <string name="cancelar">Cancel</string>
+    <string name="salvo">File saved</string>
+    <string name="nao_salvo">Could not save the file</string>
+    <string name="sem_app">No app can open this link</string>
+</resources>

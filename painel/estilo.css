@@ -824,6 +824,8 @@ body.tv .demo-aviso { margin-top: .4rem; }
 .aud .aviso { padding: .5rem .8rem; border-radius: .6rem; background: var(--soft); font-size: .85rem; margin-bottom: .6rem; }
 .aud td { vertical-align: top; } .aud td small { display: block; }
 .aud .metodo ul { padding-left: 1.2rem; margin: .5rem 0; } .aud .metodo li { margin: .25rem 0; }
+/* no tablet e na folha A4 a regra que esconde colunas dos alertas tirava daqui "Medições" e "Situação" */
+@media (min-width: 701px) { .aud th:nth-child(n), .aud td:nth-child(n) { display: table-cell; } }
 @media (max-width: 700px) {
   .aud .controles .fim { margin-left: 0; }
   .aud table, .aud tbody, .aud tr, .aud td { display: block; width: 100%; } .aud thead { display: none; }
@@ -833,5 +835,6 @@ body.tv .demo-aviso { margin-top: .4rem; }
 }
 @media print {
   html[data-theme] { --bg: #fff; --panel: #fff; --panel-2: #fff; --soft: #f1f1f5; --border: #d4d4dc; --text: #111; --muted: #555; }
+  html[data-theme] body { background: #fff; }
   .aud-topo, .aud .controles .seg, .aud .fim { display: none !important; } .aud { max-width: none; padding: 0; } .aud .op { break-inside: avoid; }
 }

@@ -4,6 +4,21 @@ A versão mais nova vem primeiro. O zero na frente do número avisa que o projet
 
 **Para atualizar, de qualquer versão:** siga os [quatro passos](docs/copias-e-atualizacao.md#atualizar). O seu `noc.yaml` antigo continua valendo e as senhas do `.env` são mantidas. "Ao atualizar" diz só o que muda sozinho ou o que falta preencher; tudo o que é opcional chega desligado.
 
+## 0.6.0 - 29/12/2026
+
+**Novo**
+
+- [Aplicativo para Android](docs/aplicativo.md): o painel pelo ícone na tela do celular. Você mesmo monta o APK.
+
+**Corrigido**
+
+- A auditoria impressa saía sem as colunas "Medições" e "Situação", e com o fundo colorido. O mesmo sumiço acontecia na tela do tablet.
+- No Android, o desenho do botão "Rede" aparecia como um quadradinho vazio.
+
+**Ao atualizar**
+
+- Nada muda sozinho. Para usar o aplicativo, o celular precisa alcançar o painel: leia [o que isso expõe](docs/seguranca.md#abrir-o-painel).
+
 ## 0.5.0 - 29/12/2026
 
 **Novo**

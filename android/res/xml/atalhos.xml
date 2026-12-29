@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="trocar" android:enabled="true" android:icon="@mipmap/icone" android:shortcutShortLabel="@string/trocar">
+        <intent android:action="io.github.hemersonfds.opennoc.TROCAR" android:targetPackage="io.github.hemersonfds.opennoc" android:targetClass="io.github.hemersonfds.opennoc.Principal" />
+    </shortcut>
+</shortcuts>

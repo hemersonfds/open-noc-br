@@ -57,6 +57,8 @@ E, se você tiver os equipamentos, os [módulos opcionais](docs/modulos.md): tr�
 
 Também desligados de fábrica: um [bot do Telegram](docs/bot.md) que acrescenta e tira destinos do ping, só para quem você autorizar, e o looking glass, que mede na hora o ping e a rota de um endereço por cada link.
 
+Para abrir o painel pelo ícone na tela do celular, há um [aplicativo para Android](docs/aplicativo.md), que você mesmo monta.
+
 Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 
 ## Documentação
@@ -67,6 +69,7 @@ Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 - [Módulos opcionais: roteador, rede local, Proxmox, nobreak, Home Assistant, AdGuard e clima](docs/modulos.md)
 - [Sinal das conexões: aparelhos aceitos e limites](docs/sinais.md)
 - [Comandos do bot e looking glass](docs/bot.md)
+- [Aplicativo para Android](docs/aplicativo.md)
 - [Teste de velocidade: opções e limites](docs/velocidade.md)
 - [Segurança: o que fica aberto e o que não pode ficar](docs/seguranca.md)
 - [Cópia de segurança e atualização](docs/copias-e-atualizacao.md)
@@ -104,6 +107,7 @@ O projeto é novo. Até aqui ele rodou em computador, máquinas virtuais e simul
 - **Placa ARM, como o Raspberry Pi.** O coletor e os testes automáticos rodaram em ARM só por emulação.
 - **Os módulos opcionais com equipamento de verdade.** Roteador, Proxmox, nobreak, Home Assistant, AdGuard e os leitores de sinal foram testados contra programas que imitam cada um. O jeito de ligar o SNMP, o token e o NUT em [modulos.md](docs/modulos.md) segue a documentação de cada produto, mas ninguém ainda rodou esses passos num equipamento.
 - **A rota pelo looking glass num Linux com links de verdade.** O ping foi medido na internet; a rota, só no Docker Desktop, que esconde o caminho.
+- **O aplicativo num celular de verdade.** Ele foi testado num Android 16 simulado. Falta ver num aparelho físico, em versões mais antigas do Android e atrás de um serviço de login como o Cloudflare Access.
 - **Uso contínuo.** Ninguém deixou esta versão ligada por semanas.
 - **Firefox e Safari.** O painel só foi visto no Edge e no Chromium.
 
