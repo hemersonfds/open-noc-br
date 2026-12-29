@@ -49,7 +49,7 @@ python -m noc.servidor --demo
 
 ## Licença do que você envia
 
-O projeto é [GPL-3.0](../LICENSE), e o que você enviar entra sob a mesma licença. Envie só o que é seu ou o que tem licença compatível, dizendo de onde veio.
+O projeto é [AGPL-3.0](../LICENSE), e o que você enviar entra sob a mesma licença. Envie só o que é seu ou o que tem licença compatível, dizendo de onde veio.
 
 ## Regras da casa
 

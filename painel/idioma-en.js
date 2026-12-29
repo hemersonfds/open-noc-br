@@ -240,6 +240,7 @@
     "Feito com": "Made with",
     "software de terceiros": "third-party software",
     "dados do Zabbix": "Zabbix data",
+    "Código-fonte (AGPL)": "Source code (AGPL)",
     "Rádio": "Radio",
     "Os números estão na tabela abaixo": "The numbers are in the table below",
     "Pontos de coleta, manutenções em andamento e a saúde do próprio NOC": "Collection points, ongoing maintenance and the health of the NOC itself",

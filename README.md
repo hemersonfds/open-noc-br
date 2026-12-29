@@ -117,11 +117,14 @@ Depois de instalar, faça a [conferência do cabo](docs/saida-por-link.md#3-conf
 
 Copyright (C) 2026 @hemersonfds
 
-Este projeto é software livre, sob a [GNU GPL versão 3](LICENSE) (`GPL-3.0-only`). Na prática:
+Este projeto é software livre, sob a [GNU Affero GPL versão 3](LICENSE) (`AGPL-3.0-only`). Na prática:
 
 - Você pode usar, estudar, mudar e distribuir, inclusive em empresa.
 - Se distribuir o projeto, mudado ou não, entregue junto o código-fonte, sob esta mesma licença, e mantenha os avisos de autoria.
-- Usar só para você ou dentro da sua empresa não obriga a publicar nada.
+- Se mudar o projeto e outras pessoas usarem a sua versão pela rede, ofereça a elas o código-fonte dela. É para isso que serve o link "Código-fonte" no rodapé do painel: aponte-o para o seu código.
+- Usar sem mudar nada, ou só para você, não obriga a publicar nada.
 - Não há garantia nenhuma.
+
+Até a versão 0.6.0 a licença era a GPL-3.0, e aquelas versões continuam sob ela. A leitura do modem TP-Link NX620v (`noc/nx620v.py`) vem de outro projeto e segue na [GPL-3.0](licencas/GPL-3.0.txt), que permite essa combinação.
 
 Isto é um resumo; o que vale é o texto da licença. Os programas que o projeto usa têm as licenças deles, listadas em [TERCEIROS.md](TERCEIROS.md).

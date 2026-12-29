@@ -1,6 +1,6 @@
 # Programas de terceiros
 
-O código deste projeto é [GPL-3.0](LICENSE). O que está nesta página é de outras pessoas e continua com a licença de cada um.
+O código deste projeto é [AGPL-3.0](LICENSE). O que está nesta página é de outras pessoas e continua com a licença de cada um.
 
 Conferido na origem de cada um em 27/12/2026.
 
@@ -51,7 +51,7 @@ O bloco de ping por lugar no mapa foi inspirado no [noc-cafesc.com.br](https://n
 
 ## De onde vem a leitura dos sinais
 
-- **TP-Link NX620v:** `noc/nx620v.py` é adaptado do [nx620v-suite](https://github.com/londresarthur/nx620v-suite), de londresarthur, também GPL-3.0. O cabeçalho do arquivo diz o que veio de lá e o que mudou.
+- **TP-Link NX620v:** `noc/nx620v.py` é adaptado do [nx620v-suite](https://github.com/londresarthur/nx620v-suite), de londresarthur, e continua sob a [GPL-3.0](licencas/GPL-3.0.txt). O cabeçalho do arquivo diz o que veio de lá e o que mudou.
 - **Starlink:** o programa é nosso. Os números dos campos são os que a própria antena publica, conferidos no [go-starlink](https://github.com/b0ch3nski/go-starlink).
 - **Sagemcom F@ST 3896:** o programa é nosso. O formato da resposta foi conferido no [modem-stats](https://github.com/msh100/modem-stats).
 

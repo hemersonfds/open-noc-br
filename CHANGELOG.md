@@ -4,6 +4,17 @@ A versão mais nova vem primeiro. O zero na frente do número avisa que o projet
 
 **Para atualizar, de qualquer versão:** siga os [quatro passos](docs/copias-e-atualizacao.md#atualizar). O seu `noc.yaml` antigo continua valendo e as senhas do `.env` são mantidas. "Ao atualizar" diz só o que muda sozinho ou o que falta preencher; tudo o que é opcional chega desligado.
 
+## 0.7.0 - 29/12/2026
+
+**Mudou**
+
+- **A licença passa a ser a AGPL-3.0**, no lugar da GPL-3.0. Quem mudar o projeto e oferecer a sua versão pela rede tem de dar o código-fonte dela a quem usa. As versões até a 0.6.0 continuam sob a GPL-3.0. Veja [o resumo](README.md#licença).
+- O rodapé do painel tem o link do código-fonte.
+
+**Ao atualizar**
+
+- Nada muda se você usa o projeto como ele vem. Se você o modificou e outras pessoas abrem o seu painel, troque o link "Código-fonte", em `painel/index.html`, pelo do seu código.
+
 ## 0.6.0 - 29/12/2026
 
 **Novo**

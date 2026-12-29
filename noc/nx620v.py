@@ -1,9 +1,9 @@
 """Lê o sinal do modem 5G TP-Link NX620v, pelo SSH do próprio aparelho.
 
-Adaptado do nx620v-suite, de londresarthur (https://github.com/londresarthur/nx620v-suite), GPL-3.0. Foi ele que descobriu como conversar com
-este modem. Vieram de lá: a entrada na página de administração com a criptografia da TP-Link, o comando que liga o SSH e o jeito de decifrar
-as respostas de AT+ECELL e AT+EDMFAPP. Mudado em dezembro de 2026: só a leitura foi trazida, em funções menores, sem gravar nada no modem
-além do que está escrito abaixo.
+Adaptado do nx620v-suite, de londresarthur (https://github.com/londresarthur/nx620v-suite). Este arquivo continua sob a GPL-3.0
+(licencas/GPL-3.0.txt); o resto do projeto é AGPL-3.0. Foi londresarthur que descobriu como conversar com este modem. Vieram de lá: a
+entrada na página de administração com a criptografia da TP-Link, o comando que liga o SSH e o jeito de decifrar as respostas de AT+ECELL e
+AT+EDMFAPP. Mudado em dezembro de 2026: só a leitura foi trazida, em funções menores, sem gravar nada no modem além do que está escrito abaixo.
 
 O que este programa muda no modem:
   - liga o SSH, só se você puser "ligar_ssh: true" e só quando ele estiver desligado (volta a desligar quando o modem reinicia);
