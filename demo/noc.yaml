@@ -11,6 +11,33 @@ links:
 
 medicao: {programa_velocidade: librespeed}   # nada é testado; só evita pôr a marca da Ookla em número inventado
 
+# Módulos opcionais, também inventados.
+roteador:
+  nome: Roteador
+  endereco: 192.0.2.1
+  portas:
+    - {placa: ether1, link: principal}
+    - {placa: ether2, link: reserva}
+    - {placa: ether3, link: radio}
+    - {placa: lte1, link: chip}
+    - {nome: Rede local, placa: bridge}
+aparelhos:
+  - {id: modem, nome: Modem da fibra, tipo: modem, endereco: 192.0.2.2, liga_em: principal, por: 1 Gbps}
+  - {id: switch, nome: Switch do escritório, tipo: switch, endereco: 192.0.2.3, por: 1 Gbps}
+  - {id: recepcao, nome: Wi-Fi da recepção, tipo: wifi, endereco: 192.0.2.4, liga_em: switch, por: 1 Gbps}
+  - {id: reuniao, nome: Wi-Fi da reunião, tipo: wifi, endereco: 192.0.2.5, liga_em: recepcao, sem_fio: true}
+  - {id: servidores, nome: Servidores, tipo: servidor, endereco: 192.0.2.10, liga_em: switch, por: 10 Gbps}
+  - {id: caixa, nome: Caixa da loja, tipo: outro, liga_em: switch, por: 1 Gbps}
+  - {id: impressora, nome: Impressora, tipo: outro, endereco: 192.0.2.7, liga_em: recepcao, sem_fio: true}
+proxmox: {endereco: 192.0.2.10}
+nobreak: {endereco: 192.0.2.10}
+home_assistant:
+  endereco: http://192.0.2.20:8123
+  sensores:
+    - {nome: Tomada do rack, entidade: sensor.rack_potencia, unidade: W}
+    - {nome: Temperatura do rack, entidade: sensor.rack_temperatura, unidade: °C}
+    - {nome: Umidade do rack, entidade: sensor.rack_umidade, unidade: "%"}
+
 destinos:
   - {nome: Google, endereco: www.google.com, grupo: Nuvem e trabalho, lugar: brasil}
   - {nome: Cloudflare, endereco: www.cloudflare.com, grupo: Nuvem e trabalho, lugar: brasil}

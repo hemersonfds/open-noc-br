@@ -38,6 +38,10 @@ class Aplicacao:
             "/api/links/historico": por_horas(L.links_historico, (1, 6, 24, 168), 60), "/api/velocidade/historico": por_horas(L.velocidade_historico, (24, 168, 720), 300),
             "/api/ping/historico": por_horas(L.ping_historico, (1, 6), 60),
         }
+        if any(p["link"] for p in L.modulos.portas):
+            self.rotas["/api/trafego"] = Guardado(L.modulos.trafego, 20)
+        if config.usa_rede_local(cfg):
+            self.rotas["/api/rede"] = Guardado(L.modulos.rede, 20)
         self.detalhes = {l["id"]: Guardado(lambda i=l["id"]: L.link_detalhe(i), 10) for l in cfg["links"]}
         self.arquivos, versao = {}, hashlib.sha256()
         for p in sorted(PAGINA.rglob("*")):

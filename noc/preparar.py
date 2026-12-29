@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from . import config as C
+from . import modulos
 
 RAIZ = Path(os.environ.get("NOC_PROJETO", "/projeto"))
 ZABBIX_PROXY = "zabbix/zabbix-proxy-sqlite3:alpine-7.0.33"
@@ -60,6 +61,11 @@ def compose(cfg):
             "networks": {"interna": {}, "saida": {}}, "user": "1000:1000", "read_only": True, "cap_drop": ["ALL"],
             "environment": {"TELEGRAM_TOKEN": "${TELEGRAM_TOKEN:-}", "TELEGRAM_CHAT": "${TELEGRAM_CHAT:-}", "NOC_CONFIG": "/noc.yaml", "NOC_VERSAO": "${NOC_VERSAO}"},
             "volumes": ["./noc.yaml:/noc.yaml:ro"], "depends_on": {"painel": {"condition": "service_started"}}}
+    if cfg["nobreak"]:
+        servicos["nobreak"] = {
+            "image": "open-noc-br-nucleo", "build": {"context": ".", "target": "nucleo"}, "restart": "unless-stopped", "init": True, "command": ["python", "-m", "noc.nobreak"],
+            "networks": {"interna": {}, "saida": {}}, "user": "1000:1000", "read_only": True, "cap_drop": ["ALL"],
+            "environment": {"NOC_CONFIG": "/noc.yaml", "NOC_VERSAO": "${NOC_VERSAO}"}, "volumes": ["./noc.yaml:/noc.yaml:ro"], "depends_on": {"zabbix-server": {"condition": "service_started"}}}
     log = {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}}
     for s in servicos.values():
         s["logging"] = log
@@ -67,8 +73,9 @@ def compose(cfg):
     if por_rede:
         r = cfg["rede"]
         d["networks"] = {"links": {"driver": "macvlan", "driver_opts": {"parent": r["placa"]}, "ipam": {"config": [{"subnet": r["faixa"], "gateway": r["roteador"]}]}}}
-    if cfg["telegram"]["ligado"]:
-        d["services"]["zabbix-server"] = {"networks": {"interna": {}, "saida": {}}}      # só com o Telegram o servidor precisa de internet
+    if cfg["telegram"]["ligado"] or C.usa_rede_local(cfg):      # sem Telegram e sem módulos o servidor não precisa sair da rede interna
+        d["services"]["zabbix-server"] = {"networks": {"interna": {}, "saida": {}}, "environment": {"ZBX_FPINGLOCATION": "/usr/local/bin/fping4"},
+                                          "configs": [{"source": "fping4", "target": "/usr/local/bin/fping4", "mode": 0o555}]}
     return "# Gerado por: docker compose run --rm preparar. Não edite: mude o noc.yaml e rode de novo.\n" + json.dumps(d, ensure_ascii=False, indent=2) + "\n"
 
 
@@ -84,6 +91,7 @@ def env(cfg, atual, versao):
         "NOC_VERSAO": versao, "FUSO": cfg["fuso"],
         "PAINEL_PORTA": ("0.0.0.0" if cfg["painel"]["abrir_na_rede"] else "127.0.0.1") + ":%d" % cfg["painel"]["porta"], "ZABBIX_PORTA": "127.0.0.1:%d" % cfg["zabbix"]["porta"]}
     segredo = {"POSTGRES_PASSWORD": secrets.token_urlsafe(24), "ZABBIX_ADMIN_SENHA": secrets.token_urlsafe(18), "NOC_SAL": secrets.token_hex(24), "TELEGRAM_TOKEN": "", "TELEGRAM_CHAT": ""}
+    segredo.update({s: "" for m, s in C.SEGREDOS.items() if cfg[m]})
     segredo = {k: a.get(k) or v for k, v in segredo.items()}
     outros = {k: v for k, v in a.items() if k not in fixo and k not in segredo}
     linhas = ["# Senhas geradas neste computador. Não mande este arquivo para ninguém nem para o Git.", *("%s=%s" % x for x in segredo.items()),
@@ -139,6 +147,8 @@ def main():
               "Leia https://www.speedtest.net/about/eula e, se aceitar, ponha aceito_os_termos_da_ookla: true no noc.yaml. Em empresa, use librespeed (docs/velocidade.md).")
     if falta_telegram:
         print("aviso: o Telegram está ligado; preencha TELEGRAM_TOKEN e TELEGRAM_CHAT no .env antes de subir.")
+    for m, s in modulos.faltam_segredos(cfg, ler_env(texto)):
+        print("aviso: o módulo %s está ligado; preencha %s no .env antes de subir (docs/modulos.md)." % (m, s))
     print("agora rode: docker compose up -d --build")
 
 

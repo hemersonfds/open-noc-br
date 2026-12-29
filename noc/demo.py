@@ -58,7 +58,76 @@ class ZabbixDemo:
         self._item(h, C.COPIA_ESTADO, 1, lambda t: "ok")
         self._item(h, C.COPIA_HORA, 3, lambda t: int(t))
         self._item(h, C.COPIA_TAMANHO, 3, lambda t: 41_000_000 + int(t) // DIA % 7 * 300_000)
+        self._modulos()
         self._por_nome = {h["host"]: h for h in self._hosts}
+
+    def _modulos(self):
+        c, g = self.cfg, [(len(self.links) + 1, C.GRUPO_REDE)]
+        onda = lambda t, meio, vai, *quem: round(meio + vai * math.sin(t / 7000 + 9 * _sorte(*quem)) + vai * 0.5 * (_sorte("onda", quem, int(t) // 60) - 0.5), 2)  # noqa: E731
+
+        def ping(h, quem, ms):
+            self._item(h, C.PERDA, 0, lambda t: 100 if self.aparelho_fora(quem, t) else 33.333 if _sorte("pa", quem, int(t) // 60) < 0.002 else 0)
+            self._item(h, C.TEMPO, 0, lambda t: 0 if self.aparelho_fora(quem, t) else round(ms * (0.8 + 0.5 * _sorte("ta", quem, int(t) // 60)) / 1000, 6))
+        if c["roteador"]:
+            h = self._host(C.HOST_ROTEADOR, c["roteador"]["nome"], g, -500)
+            ping(h, "roteador", 0.6)
+            for chave, conta in ((C.R_CPU, lambda t: onda(t, 17, 6, "cpu")), (C.R_MEMORIA, lambda t: onda(t, 38, 2, "mem")), (C.R_LIGADO, lambda t: 41 * DIA + int(t) % (30 * DIA)),
+                                 (C.R_CONEXOES, lambda t: int(onda(t, 5200, 1400, "con"))), (C.R_CONEXOES_MAX, lambda t: 200000)):
+                self._item(h, chave, 0, conta)
+            for n, p in enumerate(c["roteador"]["portas"]):
+                for s in ("entrada", "saida"):
+                    self._item(h, C.porta(p, s), 0, lambda t, p=p, s=s: self.trafego(p, s, t))
+                self._item(h, C.porta(p, "estado"), 3, lambda t: 1)
+                self._item(h, C.porta(p, "erros_entrada"), 3, lambda t, n=n: 3 if n == 1 and _sorte("erro", int(t) // 60) < 0.01 else 0)
+                self._item(h, C.porta(p, "erros_saida"), 3, lambda t: 0)
+        for a in c["aparelhos"]:
+            if a["endereco"]:
+                ping(self._host(C.host_do_aparelho(a), a["nome"], g, -500), a["id"], 3.5 if a["sem_fio"] else 0.7)
+        if c["proxmox"]:
+            h = self._host(C.HOST_PROXMOX, c["proxmox"]["nome"], g, -500)
+            self._item(h, C.P_TUDO, 4, lambda t: json.dumps(self.proxmox(onda, t), ensure_ascii=False))
+            self._item(h, C.P_FORA, 0, lambda t: 0)
+        if c["nobreak"]:
+            h = self._host(C.HOST_NOBREAK, c["nobreak"]["nome"], g, -500)
+            for k, tipo, conta in (("estado", 1, lambda t: "OL CHRG"), ("bateria", 0, lambda t: 97), ("autonomia", 0, lambda t: 2280 + int(60 * onda(t, 0, 2, "aut"))), ("carga", 0, lambda t: onda(t, 31, 3, "ups")),
+                                   ("entrada", 0, lambda t: onda(t, 222, 3, "volt")), ("saida", 0, lambda t: 220.0), ("potencia", 0, lambda t: onda(t, 280, 25, "ups"))):
+                self._item(h, C.nut(k), tipo, conta)
+        if c["home_assistant"]:
+            h = self._host(C.HOST_CASA, C.NOME_CASA, g, -500)
+            meio = {"W": (190, 45), "°C": (24.5, 1.6), "%": (52, 6), "V": (221, 3)}
+            for s in c["home_assistant"]["sensores"]:
+                self._item(h, C.sensor(s), 0, lambda t, s=s: onda(t, *meio.get(s["unidade"], (10, 2)), "casa", s["chave"]))
+
+    def aparelho_fora(self, quem, t):
+        """Só um aparelho falha, por 40 minutos a cada 6 horas: o último da lista que tem ping."""
+        com_ping = [a["id"] for a in self.cfg["aparelhos"] if a["endereco"]]
+        return bool(com_ping) and quem == com_ping[-1] and t % (6 * HORA) < 2400
+
+    def trafego(self, p, s, t):
+        """Bits por segundo. A porta sem link leva a soma dos links, com a direção trocada: o que entra da internet sai para a casa."""
+        if not p["link"]:
+            outro = "saida" if s == "entrada" else "entrada"
+            return sum(self.trafego(x, outro, t) or 0 for x in self.cfg["roteador"]["portas"] if x["link"])
+        n = next(i for i, l in enumerate(self.links) if l["id"] == p["link"])
+        if self.fora(n, t):
+            return 0
+        c = self.links[n]["contratado"] or {"download": 180, "upload": 22}
+        dia = 0.35 + 0.65 * max(0, math.sin((t % DIA) / DIA * 2 * math.pi - 2.1 + 0.4 * n))
+        uso = (0.16, 0.07, 0.1, 0.015)[n % 4] * dia * (0.4 + 1.5 * _sorte("tr", n, s, int(t) // 60) ** 2)
+        return int(c["download" if s == "entrada" else "upload"] * 1e6 * uso * (1 if s == "entrada" else 0.7))
+
+    @staticmethod
+    def proxmox(onda, t):
+        G, saida = 2 ** 30, []
+        for no, mem, cpu in (("servidor-1", 64, 22), ("servidor-2", 32, 11)):
+            saida.append({"tipo": "node", "nome": no, "no": no, "estado": "online", "cpu": onda(t, cpu, 5, no), "mem": int(mem * G * onda(t, 0.58, 0.02, no, "m")), "mem_total": mem * G, "disco": 0, "disco_total": 0, "ligado": 63 * DIA + int(t) % DIA, "dividido": 0})
+        for no, tipo, nome, liga, mem, uso in (("servidor-1", "qemu", "arquivos", 1, 8, 0.6), ("servidor-1", "qemu", "sistema-da-loja", 1, 16, 0.7), ("servidor-1", "lxc", "site", 1, 2, 0.35), ("servidor-2", "lxc", "impressao", 1, 1, 0.4),
+                                               ("servidor-2", "qemu", "copias", 1, 4, 0.5), ("servidor-2", "qemu", "testes", 0, 4, 0)):
+            saida.append({"tipo": tipo, "nome": nome, "no": no, "estado": "running" if liga else "stopped", "cpu": onda(t, 6, 3, nome) if liga else 0, "mem": int(mem * G * uso), "mem_total": mem * G, "disco": 0, "disco_total": 0,
+                          "ligado": 20 * DIA + int(t) % DIA if liga else 0, "dividido": 0})
+        for no, nome, uso, total, dividido in (("servidor-1", "local", 0.31, 200, 0), ("servidor-2", "local", 0.24, 200, 0), ("servidor-1", "dados", 0.67, 1800, 1), ("servidor-2", "dados", 0.67, 1800, 1), ("servidor-2", "copias", 0.83, 4000, 0)):
+            saida.append({"tipo": "storage", "nome": nome, "no": no, "estado": "available", "cpu": None, "mem": 0, "mem_total": 0, "disco": int(total * G * uso), "disco_total": total * G, "ligado": 0, "dividido": dividido})
+        return saida
 
     # ---------------------------------------------------------------- como cada coisa se comporta
     def base(self, n):
@@ -166,6 +235,8 @@ class ZabbixDemo:
         if chave in C.VELOCIDADE.values():
             passo = max(1, self.cfg["medicao"]["velocidade_a_cada"]) * 60
             desvio = 7 * 60 * (int(item["hostid"]) % 5)
+        elif chave.startswith(("noc.roteador", "noc.proxmox", "noc.nobreak", "noc.sensor")):
+            passo, desvio = 60, int(item["itemid"]) % 60
         elif chave == C.ROTAS or item["hostid"] == self._por_nome[C.HOST_CENTRAL]["hostid"]:
             passo, desvio = DIA, 8 * HORA
         else:
@@ -250,6 +321,10 @@ class ZabbixDemo:
                 for tipo, nome, g in (("fora", C.SEM_PING, 4), ("lento", C.PING_ALTO, 2)):
                     if n in (min(1, len(self.links) - 1), len(self.links) - 1):
                         yield from varre("%s%d.%d" % (tipo[0], n, m), h, nome, g, lambda t, n=n, m=m, tipo=tipo: self.problema_destino(n, m, t) == tipo)
+
+        com_ping = [a for a in self.cfg["aparelhos"] if a["endereco"]]
+        for a in com_ping[-1:]:
+            yield from varre("A" + a["id"], self._por_nome[C.host_do_aparelho(a)], C.APARELHO_FORA, 3, lambda t: self.aparelho_fora(a["id"], t))
 
     @staticmethod
     def _eid(ini, ident):

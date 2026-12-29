@@ -12,7 +12,13 @@ import yaml
 CASA = Path(__file__).resolve().parent
 LUGARES = json.loads((CASA / "lugares.json").read_text(encoding="utf-8"))
 TECNOLOGIAS = ["fibra", "cabo", "radio", "movel", "satelite", "outra"]
+TIPOS = ["modem", "switch", "wifi", "servidor", "outro"]
 CORES = ["#a855f7", "#10b981", "#38bdf8", "#f59e0b", "#e11d48", "#4f46e5", "#65a30d", "#db2777"]
+
+
+# Módulos opcionais: bloco que não está no noc.yaml não existe em lugar nenhum, nem no Zabbix nem na tela.
+MODULOS = ["roteador", "aparelhos", "proxmox", "nobreak", "home_assistant"]
+SEGREDOS = {"roteador": "SNMP_COMUNIDADE", "proxmox": "PROXMOX_TOKEN", "home_assistant": "HOME_ASSISTANT_TOKEN"}
 
 
 class ErroConfig(Exception):
@@ -172,9 +178,142 @@ def _destinos(lista):
     return saida
 
 
+def _nome(valor, onde, limite=40):
+    nome = str(valor or "").strip()
+    if not re.fullmatch(r"[^\x00-\x1f\"\\/{}<>]{1,%d}" % limite, nome) or not chave(nome):
+        raise ErroConfig("%s: nome %r vazio, longo demais ou com caractere que o Zabbix não aceita" % (onde, nome))
+    return nome
+
+
+def _sem_repetir(nomes, onde):
+    vistos = set()
+    for n in map(chave, nomes):
+        if n in vistos:
+            raise ErroConfig("%s: dois com o nome %r" % (onde, n))
+        vistos.add(n)
+
+
+def _roteador(r, links):
+    if r is None:
+        return None
+    _so(r, ["nome", "endereco", "portas"], "roteador")
+    if "roteador" in [l["id"] for l in links]:
+        raise ErroConfig('links: com o bloco "roteador" nenhum link pode ter o id "roteador"')
+    portas = r.get("portas")
+    if not isinstance(portas, list) or not portas:
+        raise ErroConfig("roteador, portas: liste pelo menos uma placa do roteador")
+    saida, ligados = [], set()
+    for n, p in enumerate(portas):
+        onde = "roteador, portas, item %d" % (n + 1)
+        _so(p, ["nome", "placa", "link"], onde)
+        placa = str(p.get("placa") or "").strip()
+        # vai para dentro de um endereço SNMP entre aspas
+        if not re.fullmatch(r"[A-Za-z0-9 ._:/@<>()+-]{1,60}", placa):
+            raise ErroConfig("%s: placa %r: escreva o nome que o roteador dá a ela (ex.: igb0, ether1, pppoe0)" % (onde, placa))
+        link = p.get("link")
+        if link is not None and link not in [l["id"] for l in links]:
+            raise ErroConfig("%s: não há link com o id %r" % (onde, link))
+        if link in ligados:
+            raise ErroConfig("%s: o link %r já tem uma porta" % (onde, link))
+        if link:
+            ligados.add(link)
+        nome = _nome(p.get("nome") or next((l["nome"] for l in links if l["id"] == link), placa), onde)
+        saida.append({"chave": chave(nome), "nome": nome, "placa": placa, "link": link})
+    _sem_repetir([p["nome"] for p in saida], "roteador, portas")
+    return {"id": "roteador", "nome": _nome(r.get("nome") or "Roteador", "roteador"), "endereco": _endereco(r.get("endereco"), "roteador"), "portas": saida}
+
+
+def _aparelhos(lista, links, roteador):
+    if lista is None:
+        return []
+    if not isinstance(lista, list) or len(lista) > 60:
+        raise ErroConfig("aparelhos: é uma lista de até 60 aparelhos")
+    saida, ids = [], {l["id"] for l in links} | {"roteador"}
+    for n, a in enumerate(lista):
+        onde = "aparelhos, item %d" % (n + 1)
+        _so(a, ["id", "nome", "tipo", "endereco", "liga_em", "por", "sem_fio"], onde)
+        i = str(a.get("id") or "")
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?", i):
+            raise ErroConfig("%s: id %r deve ter de 1 a 30 letras minúsculas, números ou hífens" % (onde, i))
+        if i in ids:
+            raise ErroConfig("%s: o id %r já existe (os links e o roteador também contam)" % (onde, i))
+        tipo = a.get("tipo") or "outro"
+        if tipo not in TIPOS:
+            raise ErroConfig("%s: tipo %r: use um de %s" % (onde, tipo, ", ".join(TIPOS)))
+        sem_fio = a.get("sem_fio", False)
+        if not isinstance(sem_fio, bool):
+            raise ErroConfig("%s: sem_fio é true ou false" % onde)
+        por = str(a.get("por") or "").strip()
+        if not re.fullmatch(r"[^\x00-\x1f<>]{0,16}", por):
+            raise ErroConfig('%s: "por" é um texto curto sobre a ligação, como "1 Gbps"' % onde)
+        ids.add(i)
+        saida.append({"id": i, "nome": _nome(a.get("nome") or i, onde), "tipo": tipo, "endereco": _endereco(a["endereco"], onde) if a.get("endereco") else None,
+                      "liga_em": a.get("liga_em") or ("roteador" if roteador else None), "por": por, "sem_fio": sem_fio})
+    _sem_repetir([a["nome"] for a in saida], "aparelhos")
+    pai = {a["id"]: a["liga_em"] for a in saida}
+    modens = {}
+    for a in saida:
+        onde, p = "aparelhos, %s" % a["id"], a["liga_em"]
+        if p is not None and p not in ids or p == "roteador" and not roteador:
+            raise ErroConfig("%s: liga_em %r não é um link, um aparelho nem o roteador configurado" % (onde, p))
+        if p in [l["id"] for l in links]:
+            if modens.setdefault(p, a["id"]) != a["id"]:
+                raise ErroConfig("%s: o link %r já está ligado em %r" % (onde, p, modens[p]))
+        visto, x = {a["id"]}, p
+        while x in pai:
+            if x in visto:
+                raise ErroConfig("%s: as ligações dão a volta e voltam ao mesmo aparelho" % onde)
+            visto.add(x)
+            x = pai[x]
+    return saida
+
+
+def _proxmox(p):
+    if p is None:
+        return None
+    _so(p, ["nome", "endereco", "porta"], "proxmox")
+    return {"nome": _nome(p.get("nome") or "Proxmox", "proxmox"), "endereco": _endereco(p.get("endereco"), "proxmox"), "porta": _numero(p.get("porta", 8006), "proxmox, porta", 1, 65535, True)}
+
+
+def _nobreak(n):
+    if n is None:
+        return None
+    _so(n, ["nome", "endereco", "porta", "ups"], "nobreak")
+    ups = str(n.get("ups") or "ups")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,40}", ups):     # vai para dentro de um comando do NUT
+        raise ErroConfig("nobreak, ups: %r não parece um nome do NUT (o que está entre colchetes no ups.conf)" % ups)
+    return {"nome": _nome(n.get("nome") or "Nobreak", "nobreak"), "endereco": _endereco(n.get("endereco"), "nobreak"), "porta": _numero(n.get("porta", 3493), "nobreak, porta", 1, 65535, True), "ups": ups}
+
+
+def _home_assistant(h):
+    if h is None:
+        return None
+    _so(h, ["endereco", "sensores"], "home_assistant")
+    url = str(h.get("endereco") or "").rstrip("/")
+    if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?", url):
+        raise ErroConfig("home_assistant, endereco: escreva como http://192.0.2.20:8123")
+    lista = h.get("sensores")
+    if not isinstance(lista, list) or not 1 <= len(lista) <= 60:
+        raise ErroConfig("home_assistant, sensores: liste de 1 a 60 sensores")
+    saida = []
+    for n, s in enumerate(lista):
+        onde = "home_assistant, sensores, item %d" % (n + 1)
+        _so(s, ["nome", "entidade", "unidade"], onde)
+        e = str(s.get("entidade") or "")
+        if not re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", e):
+            raise ErroConfig("%s: entidade %r: copie do Home Assistant, como sensor.tomada_potencia" % (onde, e))
+        u = str(s.get("unidade") or "").strip()
+        if not re.fullmatch(r"[^\x00-\x1f<>\"\\{}]{0,10}", u):
+            raise ErroConfig("%s: unidade %r longa demais" % (onde, u))
+        nome = _nome(s.get("nome"), onde)
+        saida.append({"chave": chave(nome), "nome": nome, "entidade": e, "unidade": u})
+    _sem_repetir([s["nome"] for s in saida], "home_assistant, sensores")
+    return {"endereco": url, "sensores": saida}
+
+
 def validar(d):
     """Devolve a configuração completa, com os padrões preenchidos, ou explica o que está errado."""
-    _so(d, ["nome", "fuso", "painel", "zabbix", "origem", "links", "rede", "referencias", "medicao", "alertas", "copia", "destinos", "telegram"], "noc.yaml")
+    _so(d, ["nome", "fuso", "painel", "zabbix", "origem", "links", "rede", "referencias", "medicao", "alertas", "copia", "destinos", "telegram", *MODULOS], "noc.yaml")
     nome = str(d.get("nome") or "Meu NOC").strip()[:60]
     fuso = str(d.get("fuso") or "America/Sao_Paulo")
     try:
@@ -230,6 +369,7 @@ def validar(d):
         raise ErroConfig("copia, ligada: é true ou false")
     links = _links(d.get("links"), rede)
     destinos = _destinos(d.get("destinos"))
+    roteador = _roteador(d.get("roteador"), links)
     return {
         "nome": nome, "fuso": fuso, "painel": painel, "zabbix": zabbix, "origem": origem, "links": links, "rede": rede, "referencias": refs,
         "medicao": {"ping_a_cada": _numero(m.get("ping_a_cada", 60), "medicao, ping_a_cada", 30, 600, True), "velocidade_a_cada": 0 if falta_aceite else velocidade,
@@ -240,6 +380,8 @@ def validar(d):
         "destinos": destinos,
         "telegram": {"ligado": t.get("ligado", False), "gravidade_minima": _numero(t.get("gravidade_minima", 3), "telegram, gravidade_minima", 0, 5, True),
                      "resumo_velocidade": resumo},
+        "roteador": roteador, "aparelhos": _aparelhos(d.get("aparelhos"), links, roteador), "proxmox": _proxmox(d.get("proxmox")), "nobreak": _nobreak(d.get("nobreak")),
+        "home_assistant": _home_assistant(d.get("home_assistant")),
     }
 
 
@@ -301,6 +443,38 @@ VIVO, SAIDA, ROTAS = "noc.coletor.vivo", "noc.saida", "noc.rotas"
 SEM_PING, PING_ALTO, COM_PERDA = "Sem resposta ao ping", "Ping alto", "Perda de pacotes no ping"
 LINK_FORA = "Link de internet fora do ar"
 SEM_LEITURA = "Ping sem leitura: o nome do destino pode ter deixado de existir"
+
+
+# Módulos: o próprio servidor do Zabbix conversa com os aparelhos da rede local.
+GRUPO_REDE = GRUPO + "/Rede local"
+MODELO_ROTEADOR, MODELO_APARELHO, MODELO_PROXMOX, MODELO_NOBREAK, MODELO_CASA = "NOC - Roteador", "NOC - Aparelho da rede", "NOC - Proxmox", "NOC - Nobreak", "NOC - Home Assistant"
+HOST_ROTEADOR, HOST_PROXMOX, HOST_NOBREAK, HOST_CASA = "noc-roteador", "noc-proxmox", "noc-nobreak", "noc-home-assistant"
+NOME_CASA = "Home Assistant"
+APARELHO_FORA = "Aparelho não responde ao ping"
+R_CPU, R_MEMORIA, R_LIGADO, R_CONEXOES, R_CONEXOES_MAX = "noc.roteador.cpu", "noc.roteador.memoria", "noc.roteador.ligado", "noc.roteador.conexoes", "noc.roteador.conexoes_max"
+P_TUDO, P_CPU, P_MEMORIA, P_DISCO, P_FORA = "noc.proxmox.tudo", "noc.proxmox.cpu", "noc.proxmox.memoria", "noc.proxmox.disco", "noc.proxmox.nos_fora"
+NUT = {"estado": "ups.status", "bateria": "battery.charge", "autonomia": "battery.runtime", "carga": "ups.load", "entrada": "input.voltage", "saida": "output.voltage", "potencia": "ups.realpower"}
+
+
+def host_do_aparelho(a):
+    return "noc-aparelho-" + a["id"]
+
+
+def porta(p, medida):
+    """medida: entrada, saida (bits por segundo), estado (1 ligada) ou erros_entrada, erros_saida (novos a cada leitura)."""
+    return "noc.roteador.%s[%s]" % (medida, p["chave"])
+
+
+def nut(campo):
+    return "noc.nobreak." + campo
+
+
+def sensor(s):
+    return "noc.sensor[%s]" % s["chave"]
+
+
+def usa_rede_local(cfg):
+    return any(cfg[m] for m in MODULOS)
 
 
 def referencia(endereco, chave_base="icmppingloss"):

@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from . import config as C
+from . import modulos
 from .zabbix import ErroZabbix, Zabbix
 
 MARCA = {"tag": "noc", "value": "automatico"}
@@ -116,7 +117,8 @@ def modelos(cfg):
         return {"uuid": _uuid("modelo", nome), "template": nome, "name": nome, "description": descricao, "groups": [{"name": grupo}], "items": itens}
     aviso = "Criado pelo provisionamento a partir do noc.yaml. Mudança feita à mão aqui é desfeita na próxima vez que ele rodar."
     return {"zabbix_export": {"version": "7.0", "template_groups": [{"uuid": _uuid("grupo", grupo), "name": grupo}],
-                              "templates": [modelo(L, aviso, itens, gatilhos_link), modelo(D, aviso, destino, gatilhos_destino), modelo(X, aviso, central, gatilhos_central)]}}
+                              "templates": [modelo(L, aviso, itens, gatilhos_link), modelo(D, aviso, destino, gatilhos_destino), modelo(X, aviso, central, gatilhos_central)]
+                              + [modelo(n, aviso, i, g) for n, i, g in modulos.modelos(cfg, _item, _gatilho)]}}
 
 
 def mudou(comparacao):
@@ -132,8 +134,8 @@ def mudou(comparacao):
 
 # ---------------------------------------------------------------- quem compara e altera
 class Provisionador:
-    def __init__(self, cfg, zbx):
-        self.cfg, self.z, self.feito = cfg, zbx, []
+    def __init__(self, cfg, zbx, segredos=None):
+        self.cfg, self.z, self.segredos, self.feito = cfg, zbx, segredos or {}, []
 
     def diz(self, texto):
         self.feito.append(texto)
@@ -151,13 +153,14 @@ class Provisionador:
         return self.z.chamar("hostgroup.create", {"name": nome})["groupids"][0]
 
     def modelos(self):
-        texto = json.dumps(modelos(self.cfg), ensure_ascii=False)
+        pacote = modelos(self.cfg)
+        texto = json.dumps(pacote, ensure_ascii=False)
         regra = {"createMissing": True, "updateExisting": True}
         regras = {"template_groups": regra, "templates": regra, "items": dict(regra, deleteMissing=True), "triggers": dict(regra, deleteMissing=True)}
         if mudou(self.z.chamar("configuration.importcompare", {"format": "json", "rules": regras, "source": texto})):
             self.z.chamar("configuration.import", {"format": "json", "rules": regras, "source": texto})
             self.diz("modelos do NOC importados")
-        return {m["host"]: m["templateid"] for m in self.z.chamar("template.get", {"output": ["templateid", "host"], "filter": {"host": [C.MODELO_LINK, C.MODELO_DESTINO, C.MODELO_CENTRAL]}})}
+        return {m["host"]: m["templateid"] for m in self.z.chamar("template.get", {"output": ["templateid", "host"], "filter": {"host": [m["template"] for m in pacote["zabbix_export"]["templates"]]}})}
 
     def proxy(self, link):
         p = self.um("proxy.get", {"name": C.proxy_do(link)}, ["proxyid"])
@@ -169,7 +172,7 @@ class Provisionador:
     def hosts(self):
         z, cfg, modelo = self.z, self.cfg, self.modelos()
         existem = {h["host"]: h for h in z.chamar("host.get", {"output": ["hostid", "host", "name", "status", "monitored_by", "proxyid"], "tags": [dict(MARCA, operator=1)],
-                                                               "selectHostGroups": ["groupid"], "selectParentTemplates": ["templateid"], "selectInterfaces": ["interfaceid", "useip", "ip", "dns"]})}
+                                                               "selectHostGroups": ["groupid"], "selectParentTemplates": ["templateid"], "selectInterfaces": ["interfaceid", "type", "useip", "ip", "dns"]})}
         # dois links podem trocar de nome entre si: o nome visível é único, então primeiro sai quem vai mudar
         quero, criados, mudados = {}, 0, 0
         geral = self.grupo(C.GRUPO)
@@ -180,6 +183,22 @@ class Provisionador:
             quero[C.host_do_link(l)] = (C.nome_do_link(l), grupo, proxy, modelo[C.MODELO_LINK], None)
             for d in cfg["destinos"]:
                 quero[C.host_do_destino(l, d)] = (C.nome_do_destino(l, d), grupo, proxy, modelo[C.MODELO_DESTINO], d["endereco"])
+        macros, snmp, sem_segredo = {}, set(), dict(modulos.faltam_segredos(cfg, self.segredos))
+        dono = {"roteador": C.HOST_ROTEADOR, "proxmox": C.HOST_PROXMOX, "home_assistant": C.HOST_CASA}
+        usados = {x[0] for x in quero.values()}
+        for host, m in modulos.hosts(cfg, self.segredos).items():
+            nome = m["nome"]               # o Zabbix não aceita dois nomes iguais, e o servidor "Proxmox" pode estar também no mapa
+            while nome in usados:
+                nome += " (rede local)"
+            usados.add(nome)
+            quero[host] = (nome, self.grupo(C.GRUPO_REDE), "0", modelo[m["modelo"]], m.get("endereco"))
+            macros[host] = m.get("macros", [])
+            if m.get("snmp"):
+                snmp.add(host)
+        for m, s in sem_segredo.items():
+            print("  aviso: o módulo %s está no noc.yaml, mas falta %s no .env; por enquanto ele não mede" % (m, s), flush=True)
+            if m != "roteador":            # o roteador ainda tem o ping
+                del quero[dono[m]]
         for host, h in existem.items():
             if host in quero and h["name"] != quero[host][0]:
                 z.chamar("host.update", {"hostid": h["hostid"], "name": "trocando " + host})
@@ -194,8 +213,11 @@ class Provisionador:
                 i = {"useip": int(ip), "ip": endereco if ip else "", "dns": "" if ip else endereco}
             h = existem.get(host)
             if not h:
-                novos.append(dict(certo, host=host, tags=[MARCA], templates=[{"templateid": mod}], interfaces=[dict(i, type=1, main=1, port="10050")] if i else []))
+                porta = {"type": 2, "port": "161", "details": {"version": 2, "bulk": 1, "community": "{$SNMP_COMMUNITY}"}} if host in snmp else {"type": 1, "port": "10050"}
+                novos.append(dict(certo, host=host, tags=[MARCA], templates=[{"templateid": mod}], interfaces=[dict(i, main=1, **porta)] if i else [], macros=macros.get(host, [])))
                 continue
+            if macros.get(host):           # o Zabbix não devolve segredo, então não há como comparar: grava sempre
+                z.chamar("host.update", {"hostid": h["hostid"], "macros": macros[host]})
             igual = (h["name"] == nome and h["status"] == "0" and h["monitored_by"] == str(certo["monitored_by"]) and h["proxyid"] == proxy
                      and [g["groupid"] for g in h["hostgroups"]] == [grupo] and [m["templateid"] for m in h["parentTemplates"]] == [mod])
             if not igual:
@@ -228,7 +250,7 @@ class Provisionador:
     def dependencias(self):
         """Com o link fora, os destinos dele também somem. Sem isto seria um alerta por destino; assim é um só, o do link."""
         z, gs = self.z, {}
-        for t in z.chamar("trigger.get", {"output": ["triggerid", "description"], "selectHosts": ["host"], "selectDependencies": ["triggerid"], "filter": {"description": [C.LINK_FORA, C.SEM_PING, C.SEM_LEITURA]}, "templated": False}):
+        for t in z.chamar("trigger.get", {"output": ["triggerid", "description"], "selectHosts": ["host"], "selectDependencies": ["triggerid"], "filter": {"description": [C.LINK_FORA, C.SEM_PING, C.SEM_LEITURA, C.APARELHO_FORA]}, "templated": False}):
             gs[(t["hosts"][0]["host"], t["description"])] = t
         faltam = []
         for l in self.cfg["links"]:
@@ -242,6 +264,18 @@ class Provisionador:
             z.chamar("trigger.update", faltam[n:n + 100])
         if faltam:
             self.diz("%d alerta(s) de destino passam a esperar o alerta do link" % len(faltam))
+        # com o switch fora, um alerta só: o dele
+        mudam = []
+        for a in self.cfg["aparelhos"]:
+            f, pai = gs.get((C.host_do_aparelho(a), C.APARELHO_FORA)), gs.get((next(iter(modulos.acima_dele(self.cfg, a)), None), C.APARELHO_FORA))
+            quero = [pai["triggerid"]] if pai else []
+            if f and [x["triggerid"] for x in f["dependencies"]] != quero:
+                mudam.append({"triggerid": f["triggerid"], "dependencies": [{"triggerid": x} for x in quero]})
+        if mudam:
+            # primeiro solta, depois amarra: trocar dois aparelhos de lugar passaria por uma volta, que o Zabbix recusa
+            z.chamar("trigger.update", [dict(x, dependencies=[]) for x in mudam])
+            z.chamar("trigger.update", mudam)
+            self.diz("%d alerta(s) de aparelho passam a esperar o alerta de quem está acima" % len(mudam))
 
     def leitor(self, arquivo):
         """Usuário que só sabe ler. O token dele vai para um volume que só o painel e este programa enxergam."""
@@ -355,7 +389,7 @@ def main():
             versao = Zabbix(z.url).chamar("apiinfo.version")
             if not versao.startswith("7.0."):
                 raise ErroZabbix("este projeto foi feito para o Zabbix 7.0 e encontrou o %s" % versao)
-            p = Provisionador(cfg, z)
+            p = Provisionador(cfg, z, {s: os.environ.get(s, "").strip() for s in C.SEGREDOS.values()})
             if primeira:
                 # o host que vem de fábrica procura um agente que não existe aqui e ficaria em alerta para sempre
                 h = p.um("host.get", {"host": "Zabbix server"}, ["hostid"])

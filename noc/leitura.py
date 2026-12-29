@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from . import auditoria
 from . import config as C
 from . import contas
+from .rede import Rede
 
 IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 GRAVIDADE = ["Não classificada", "Informação", "Atenção", "Média", "Alta", "Desastre"]
@@ -80,6 +81,7 @@ class Leitor:
         self._hosts = Guardado(self._ler_hosts, 60, por_tras=False)
         self._itens = Guardado(self._ler_itens, 15, 120, por_tras=False)
         self._normal = Guardado(self._ler_normal, 1800, 86400)
+        self.modulos = Rede(self, Guardado, _limpo)
 
     # ---------------------------------------------------------------- leituras básicas
     def _ler_hosts(self):
@@ -351,11 +353,12 @@ class Leitor:
     def visao(self):
         agora, hosts = int(self.agora()), self.hosts()
         problemas = self._problemas(hosts)
-        sem_ping = {h["hostid"] for p in problemas if p["name"] in (C.SEM_PING, C.LINK_FORA) for h in p["hosts"]}
+        sem_ping = {h["hostid"] for p in problemas if p["name"] in (C.SEM_PING, C.LINK_FORA, C.APARELHO_FORA) for h in p["hosts"]}
         lista, nao_respondem = [], 0
         for h in hosts:
-            disp = [i["available"] for i in h.get("interfaces", [])]
-            estado = "unavailable" if h["hostid"] in sem_ping or "2" in disp else "available" if "1" in disp or h["host"].startswith("noc-") else "unknown"
+            nosso, disp = h["host"].startswith("noc-"), [i["available"] for i in h.get("interfaces", [])]
+            # nos nossos quem diz é o ping: roteador com o SNMP errado não está fora do ar
+            estado = "unavailable" if h["hostid"] in sem_ping or ("2" in disp and not nosso) else "available" if "1" in disp or nosso else "unknown"
             nao_respondem += estado == "unavailable"
             lista.append({"hostid": h["hostid"], "name": h["name"], "proxyid": h.get("proxyid", "0"), "state": estado, "maintenance": h["maintenance_status"] == "1", "groups": h.get("hostgroups", []), "interfaces": []})
         proxies = []
@@ -394,6 +397,7 @@ class Leitor:
                 diz("copia", "Cópia de segurança", "error", "A última tentativa falhou. O motivo está em docker compose logs copia.", hora)
             else:
                 diz("copia", "Cópia de segurança", "ok" if boa else "warn" if hora else "unknown", "Feita e conferida nas últimas 27 horas." if boa else "A última que deu certo tem mais de 27 horas." if hora else "A primeira ainda não aconteceu.", hora)
+        self.modulos.saude(diz)
         saidas = {}
         for l in self.cfg["links"]:
             host, nome = C.host_do_link(l), l["nome"]
@@ -431,4 +435,5 @@ class Leitor:
                 "servicos": [{"id": C.chave(g), "label": g, "items": nomes} for g, nomes in grupos.items()],
                 "lugares": {k: {"label": C.LUGARES[k]["nome"], "lat": C.LUGARES[k]["lat"], "lon": C.LUGARES[k]["lon"], "kind": "area" if C.LUGARES[k].get("area") else "city"} for k in sorted(usados)},
                 "destinos": {d["nome"]: d["lugar"] for d in self.cfg["destinos"] if d["lugar"]},
-                "velocidade": {"cada_min": m["velocidade_a_cada"], "programa": {"librespeed": "LibreSpeed", "ookla": "Speedtest da Ookla"}[m["programa_velocidade"]]}, "rotas": m["rotas_as"]}
+                "velocidade": {"cada_min": m["velocidade_a_cada"], "programa": {"librespeed": "LibreSpeed", "ookla": "Speedtest da Ookla"}[m["programa_velocidade"]]}, "rotas": m["rotas_as"],
+                "modulos": {"trafego": any(p["link"] for p in self.modulos.portas), "rede": C.usa_rede_local(self.cfg)}}

@@ -12,7 +12,7 @@ import yaml
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
-from noc import auditoria, coletor, config as C, contas, copia, leitura, preparar, provisionar, resumo, rotas  # noqa: E402
+from noc import auditoria, coletor, config as C, contas, copia, leitura, modulos, nobreak, preparar, provisionar, rede, resumo, rotas  # noqa: E402
 from noc.demo import ZabbixDemo  # noqa: E402
 from noc.leitura import Leitor  # noqa: E402
 
@@ -305,6 +305,75 @@ class Resumo(unittest.TestCase):
         with mock.patch.object(resumo.urllib.request, "urlopen", side_effect=OSError("https://api.telegram.org/botSEGREDO/x")), mock.patch("builtins.print") as p:
             self.assertFalse(resumo.mandar("oi", "SEGREDO", "1"))
         self.assertNotIn("SEGREDO", str(p.call_args_list))
+
+
+def com_modulos(**mudar):
+    base = {"roteador": {"endereco": "192.0.2.1", "portas": [{"placa": "igb0", "link": "a"}, {"nome": "Rede local", "placa": "igb1"}]},
+            "aparelhos": [{"id": "sw", "nome": "Switch", "tipo": "switch", "endereco": "192.0.2.3"}, {"id": "ap", "nome": "Wi-Fi", "tipo": "wifi", "endereco": "192.0.2.4", "liga_em": "sw"}],
+            "proxmox": {"endereco": "192.0.2.10"}, "nobreak": {"endereco": "192.0.2.10"},
+            "home_assistant": {"endereco": "http://192.0.2.20:8123", "sensores": [{"nome": "Tomada", "entidade": "sensor.tomada", "unidade": "W"}]}}
+    return exemplo(links=[{"id": "a", "nome": "A"}], **dict(base, **mudar))
+
+
+class Modulos(unittest.TestCase):
+    def test_desligados_nao_existem(self):
+        cfg = C.validar(exemplo(links=[{"id": "a", "nome": "A"}]))
+        self.assertFalse(C.usa_rede_local(cfg))
+        self.assertEqual(3, len(provisionar.modelos(cfg)["zabbix_export"]["templates"]))
+        self.assertNotIn("zabbix-server", yaml.safe_load(preparar.compose(cfg))["services"])
+        self.assertNotIn("nobreak", yaml.safe_load(preparar.compose(cfg))["services"])
+        L = Leitor(cfg, ZabbixDemo(cfg))
+        self.assertEqual({"trafego": False, "rede": False}, L.para_a_pagina(False)["modulos"])
+        self.assertEqual([], [c for c in L.saude()["checks"] if c["id"] in ("roteador", "proxmox", "nobreak", "home-assistant")])
+
+    def test_ligados(self):
+        cfg = C.validar(com_modulos())
+        self.assertEqual({C.MODELO_ROTEADOR, C.MODELO_APARELHO, C.MODELO_PROXMOX, C.MODELO_NOBREAK, C.MODELO_CASA}, {m["template"] for m in provisionar.modelos(cfg)["zabbix_export"]["templates"][3:]})
+        s = yaml.safe_load(preparar.compose(cfg))["services"]
+        self.assertIn("saida", s["zabbix-server"]["networks"])
+        self.assertEqual({"interna", "saida"}, set(s["nobreak"]["networks"]))
+        self.assertEqual([("proxmox", "PROXMOX_TOKEN")], modulos.faltam_segredos(cfg, {"SNMP_COMUNIDADE": "x", "HOME_ASSISTANT_TOKEN": "y"}))
+        env = preparar.env(cfg, "", "1")[0]
+        self.assertIn("SNMP_COMUNIDADE=", env)
+
+    def test_erros_de_configuracao(self):
+        ap = lambda *xs: {"aparelhos": [dict({"id": "sw", "nome": "S"}, **x) for x in xs]}  # noqa: E731
+        for ruim in (ap({"liga_em": "nada"}), ap({"liga_em": "sw"}), ap({"liga_em": "b"}, {"id": "b", "nome": "B", "liga_em": "sw"}), ap({}, {"nome": "Outro"}), ap({"tipo": "geladeira"}), ap({"endereco": "um dois"}),
+                     ap({"liga_em": "a"}, {"id": "b", "nome": "B", "liga_em": "a"}), {"roteador": {"endereco": "192.0.2.1", "portas": [{"placa": 'x","y'}]}}, {"roteador": {"endereco": "192.0.2.1", "portas": [{"placa": "x", "link": "z"}]}},
+                     {"roteador": {"endereco": "192.0.2.1", "portas": []}}, {"nobreak": {"endereco": "192.0.2.1", "ups": "a b"}}, {"home_assistant": {"endereco": "http://192.0.2.20/x?y", "sensores": [{"nome": "A", "entidade": "sensor.a"}]}},
+                     {"home_assistant": {"endereco": "http://192.0.2.20", "sensores": [{"nome": "A", "entidade": "../config"}]}}, {"proxmox": {"endereco": "192.0.2.1", "token": "segredo"}}):
+            with self.assertRaises(C.ErroConfig, msg=str(ruim)):
+                C.validar(com_modulos(**ruim))
+
+    def test_quem_depende_de_quem(self):
+        cfg = C.validar(com_modulos(aparelhos=[{"id": "sw", "nome": "S"}, {"id": "ap", "nome": "W", "endereco": "192.0.2.4", "liga_em": "sw"}, {"id": "cam", "nome": "C", "endereco": "192.0.2.5", "liga_em": "ap"},
+                                               {"id": "modem", "nome": "M", "endereco": "192.0.2.6", "liga_em": "a"}]))
+        R = C.HOST_ROTEADOR
+        self.assertEqual([[R], [R], ["noc-aparelho-ap", R], []], [modulos.acima_dele(cfg, a) for a in cfg["aparelhos"]])
+        h = modulos.hosts(cfg, {})
+        self.assertEqual(["2", "3", "4", "2"], [h[x]["macros"][0]["value"] for x in (R, "noc-aparelho-ap", "noc-aparelho-cam", "noc-aparelho-modem")])
+
+    def test_volume(self):
+        cheia = rede.bytes_por_hora([(0, 8000.0, 60)], [])
+        self.assertEqual({0: 3600000.0}, cheia)
+        self.assertEqual({0: 3600000.0, 3600: 1800000.0}, rede.bytes_por_hora([(0, 8000.0, 60)], [(3600 + 60 * i, 8000.0) for i in range(30)] + [(10, 1e9)]))
+        self.assertEqual(600000.0, rede.bytes_por_hora([(0, 8000.0, 10)], [])[0])          # só 10 minutos medidos: não inventa os outros 50
+
+    def test_nobreak(self):
+        texto = 'BEGIN LIST VAR ups\nVAR ups battery.charge "97"\nVAR ups ups.status "OL CHRG"\nVAR ups ups.mfr "Marca \\"X\\""\nVAR ups ups.load ""\nEND LIST VAR ups\n'
+        v = nobreak.interpretar(texto, "ups")
+        self.assertEqual(("97", "OL CHRG", 'Marca "X"'), (v["battery.charge"], v["ups.status"], v["ups.mfr"]))
+        self.assertEqual({C.nut("estado"): "OL CHRG", C.nut("bateria"): "97"}, nobreak.valores(v))
+        with self.assertRaisesRegex(nobreak.ErroNut, "não conhece"):
+            nobreak.interpretar("ERR UNKNOWN-UPS\n", "ups")
+
+    def test_painel_nao_mostra_endereco(self):
+        cfg = C.ler(RAIZ / "demo/noc.yaml")
+        L = Leitor(cfg, ZabbixDemo(cfg))
+        t = json.dumps([L.modulos.rede(), L.modulos.trafego(), L.saude(), L.para_a_pagina(True)], ensure_ascii=False)
+        self.assertNotRegex(t, rotas.IPV4)
+        for nao in ("ether1", "sensor.rack", ":8123"):
+            self.assertNotIn(nao, t)
 
 
 class Pagina(unittest.TestCase):

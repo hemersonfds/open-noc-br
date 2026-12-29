@@ -81,4 +81,6 @@ A velocidade aparece sem julgamento quando o link não tem plano no `noc.yaml`, 
 
 Com o link fora, os destinos dele também somem; esses alertas ficam suspensos e chega um só, o do link. Os números 2, 20% e 400 ms estão em `alertas` no `noc.yaml`.
 
+Os [módulos opcionais](modulos.md#quando-vira-alerta) têm os seus próprios alertas.
+
 O painel tem ainda uma régua própria para "ping alto": 1,5 vez o normal daquele destino, e pelo menos 20 ms acima. Ela só pinta a tela; não gera alerta.

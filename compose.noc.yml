@@ -57,6 +57,9 @@ services:
       ZABBIX_ADMIN_SENHA: "${ZABBIX_ADMIN_SENHA}"
       TELEGRAM_TOKEN: "${TELEGRAM_TOKEN:-}"
       TELEGRAM_CHAT: "${TELEGRAM_CHAT:-}"
+      SNMP_COMUNIDADE: "${SNMP_COMUNIDADE:-}"
+      PROXMOX_TOKEN: "${PROXMOX_TOKEN:-}"
+      HOME_ASSISTANT_TOKEN: "${HOME_ASSISTANT_TOKEN:-}"
     volumes: ["./noc.yaml:/noc.yaml:ro", "segredos:/segredos"]
     networks: [interna]
     depends_on: {zabbix-web: {condition: service_started}}

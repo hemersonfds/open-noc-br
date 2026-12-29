@@ -19,6 +19,7 @@
     <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
     <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></symbol>
@@ -34,6 +35,7 @@
     <button type="button" class="side-item" data-act="go" data-go="resumo"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"/></svg></span><span class="sl">Visão geral</span></button>
     <button type="button" class="side-item" data-act="go" data-go="wan"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-globe"/></svg></span><span class="sl">Internet</span></button>
     <button type="button" class="side-item" data-act="go" data-go="icmp"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ping"/></svg></span><span class="sl">Ping</span></button>
+    <button type="button" class="side-item" data-act="go" data-go="rede" hidden><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-net"/></svg></span><span class="sl">Rede local</span></button>
     <button type="button" class="side-item" data-act="go" data-go="incidentes"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell"/></svg></span><span class="sl">Alertas</span></button>
     <button type="button" class="side-item" data-act="go" data-go="infra"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server"/></svg></span><span class="sl">Monitoramento</span></button>
     <a class="side-item" href="/auditoria.html"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sl">Auditoria</span></a>
@@ -73,6 +75,7 @@
       <button type="button" data-act="go" data-go="resumo"><span class="ni" aria-hidden="true">📊</span><span><span class="lbl-full">Visão geral</span><span class="lbl-short" aria-hidden="true">Geral</span></span></button>
       <button type="button" data-act="go" data-go="wan"><span class="ni" aria-hidden="true">🌐</span><span>Internet</span></button>
       <button type="button" data-act="go" data-go="icmp"><span class="ni" aria-hidden="true">📡</span><span>Ping</span></button>
+      <button type="button" data-act="go" data-go="rede" hidden><span class="ni" aria-hidden="true">🖧</span><span><span class="lbl-full">Rede local</span><span class="lbl-short" aria-hidden="true">Rede</span></span></button>
       <button type="button" data-act="go" data-go="incidentes"><span class="ni" aria-hidden="true">🔔</span><span>Alertas</span></button>
       <button type="button" data-act="go" data-go="infra"><span class="ni" aria-hidden="true">🛰️</span><span><span class="lbl-full">Monitoramento</span><span class="lbl-short" aria-hidden="true">Monitor.</span></span></button>
     </nav>
@@ -148,6 +151,12 @@
         </div>
         <div class="chart-box tall"><div id="wanChart" class="chart" role="img" aria-label="Histórico de resposta ou perda de pacotes dos links"></div><p id="wanEmpty" class="empty overlay" hidden></p></div>
       </article>
+      <article class="panel" id="trafficPanel" hidden>
+        <div class="panel-head"><div><small>TRÁFEGO</small><h3>Quanto está passando em cada link</h3></div><span class="state-tag" id="trafficState">Consultando</span></div>
+        <div id="trafficTotal" class="metrics"></div>
+        <div id="trafficCards" class="tr-grid"></div>
+        <p class="note">Contado na porta do roteador. O desenho mostra a última hora: a linha cheia é o download e a tracejada, o upload. O tempo em que o NOC ficou desligado não entra no volume, então ele pode ser menor que o da operadora.</p>
+      </article>
       <article class="panel speed-panel" id="speedPanel">
         <div class="panel-head">
           <div><small>HISTÓRICO DOS TESTES</small><h3>Velocidade de cada link ao longo do tempo</h3></div>
@@ -219,6 +228,20 @@
         <div id="mundoCorpo" class="mundo-corpo"></div>
         <p class="note" id="mundoUnplaced" hidden></p>
       </article>
+    </section>
+
+    <section id="rede" class="scene" aria-labelledby="h-rede" hidden>
+      <div class="section-head"><div><small>DA PORTA PARA DENTRO</small><h2 id="h-rede">Rede local</h2><p>O roteador, os aparelhos ligados nele, os servidores e a energia.</p></div><span class="state-tag" id="redeState">Consultando</span></div>
+      <article class="panel" id="netPanel" hidden>
+        <div class="panel-head"><div><small>MAPA</small><h3>Quem liga em quem</h3></div></div>
+        <div id="netMap" class="rede-rola"></div>
+        <p class="note">Linha tracejada é ligação sem fio. O tempo é a resposta do ping feito daqui de dentro.</p>
+      </article>
+      <div class="rede-dupla">
+        <article class="panel" id="routerPanel" hidden><div class="panel-head"><div><small>ROTEADOR</small><h3 id="routerName"></h3></div><span class="state-tag" id="routerState">Consultando</span></div><div id="routerBody"></div></article>
+        <article class="panel" id="powerPanel" hidden><div class="panel-head"><div><small>ENERGIA E AMBIENTE</small><h3>Nobreak e sensores</h3></div><span class="state-tag" id="powerState">Consultando</span></div><div id="powerBody"></div></article>
+      </div>
+      <article class="panel" id="pvePanel" hidden><div class="panel-head"><div><small>SERVIDORES</small><h3 id="pveName"></h3></div><span class="state-tag" id="pveState">Consultando</span></div><div id="pveBody"></div></article>
     </section>
 
     <section id="incidentes" class="scene" aria-labelledby="h-inc">
@@ -296,6 +319,7 @@
   <script src="/velocidade.js?v={{V}}"></script>
   <script src="/servicos.js?v={{V}}"></script>
   <script src="/rotas.js?v={{V}}"></script>
+  <script src="/modulos.js?v={{V}}"></script>
   <script src="/app.js?v={{V}}"></script>
 </body>
 </html>

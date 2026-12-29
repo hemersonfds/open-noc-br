@@ -63,6 +63,10 @@
     routes: { url: "/api/rotas", every: 10 * MIN, label: "Rotas" }
   };
 
+  const MODULOS = CFG.modulos || {};
+  if (MODULOS.trafego) V.SOURCES.traffic = { url: "/api/trafego", every: MIN, label: "Tráfego dos links", timeout: 45000 };
+  if (MODULOS.rede) V.SOURCES.lan = { url: "/api/rede", every: 30000, label: "Rede local", timeout: 30000 };
+
   V.store = {};
   for (const key of Object.keys(V.SOURCES)) V.store[key] = { data: null, at: 0, error: "", busy: false, next: 0, failures: 0, ms: null };
   V.listeners = [];

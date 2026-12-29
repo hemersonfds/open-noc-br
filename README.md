@@ -53,6 +53,8 @@ E o que ele faz com isso:
 - **Cópia do banco** todo dia, conferida, com [alerta se falhar](docs/copias-e-atualizacao.md).
 - **Painel em português e inglês.**
 
+E, se você tiver os equipamentos, os [módulos opcionais](docs/modulos.md): tráfego e volume de cada link pelo roteador, mapa da rede com o ping de cada aparelho e ponto de Wi-Fi, Proxmox, nobreak e sensores do Home Assistant. Todos nascem desligados.
+
 Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 
 ## Documentação
@@ -60,6 +62,7 @@ Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 - [Como a medição funciona e quando vira alerta](docs/metodologia.md)
 - [Instalação passo a passo e requisitos](docs/instalacao.md)
 - [Fazer cada link sair pelo lugar certo](docs/saida-por-link.md)
+- [Módulos opcionais: roteador, rede local, Proxmox, nobreak e Home Assistant](docs/modulos.md)
 - [Teste de velocidade: opções e limites](docs/velocidade.md)
 - [Segurança: o que fica aberto e o que não pode ficar](docs/seguranca.md)
 - [Cópia de segurança e atualização](docs/copias-e-atualizacao.md)
@@ -93,6 +96,7 @@ O projeto é novo. Até aqui ele rodou em computador, máquinas virtuais e simul
 - **pfSense e OpenWrt.** Os roteadores testados foram OPNsense, MikroTik e Linux. No OPNsense, as regras foram gravadas direto na configuração, não clicadas na tela.
 - **Telegram com um bot de verdade.** O aviso, a volta ao normal e o resumo da velocidade foram testados contra um Telegram simulado.
 - **Placa ARM, como o Raspberry Pi.** O coletor e os testes automáticos rodaram em ARM só por emulação.
+- **Os módulos opcionais com equipamento de verdade.** Roteador, Proxmox, nobreak e Home Assistant foram testados contra programas que imitam cada um. O jeito de ligar o SNMP, o token e o NUT em [modulos.md](docs/modulos.md) segue a documentação de cada produto, mas ninguém ainda rodou esses passos num equipamento.
 - **Uso contínuo.** Ninguém deixou esta versão ligada por semanas.
 - **Firefox e Safari.** O painel só foi visto no Edge e no Chromium.
 

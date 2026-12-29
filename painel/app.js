@@ -3,7 +3,7 @@
   "use strict";
   const V = window.NOC, C = V.C, esc = V.esc;
   const $ = id => document.getElementById(id);
-  const SCENES = [["resumo", "Visão geral"], ["wan", "Internet"], ["icmp", "Ping"], ["incidentes", "Alertas"], ["infra", "Monitoramento"]];
+  const SCENES = [["resumo", "Visão geral"], ["wan", "Internet"], ["icmp", "Ping"], ...((window.NOC_CONFIG || {}).modulos || {}).rede ? [["rede", "Rede local"]] : [], ["incidentes", "Alertas"], ["infra", "Monitoramento"]];
   const THEMES = ["soft", "dark", "oled"];
   const THEME_LABEL = { soft: "Claro", dark: "Escuro", oled: "Noite" };
   const THEME_KEY = "noc-tema";
@@ -65,7 +65,7 @@
     detectNew(d);
     V.renderTop(d); V.renderFilters(d); V.renderHero(d); V.renderPanel(d); V.renderTimelineHead(); V.renderResolved(d); V.renderChartHead();
     V.ensureIcmpRange(); V.ensureSpeed();
-    V.renderWan(d); V.renderSpeed(d); V.renderWeb(d); V.renderRoutes(d); V.renderIcmp(d); V.renderMundo(d); V.renderServices(d); V.renderIncidents(d); V.renderInfra(d); mirrorSide();
+    V.renderWan(d); V.renderSpeed(d); V.renderWeb(d); V.renderRoutes(d); V.renderTraffic(d); V.renderLan(d); V.renderIcmp(d); V.renderMundo(d); V.renderServices(d); V.renderIncidents(d); V.renderInfra(d); mirrorSide();
     $("incTitleCount").textContent = C.filterProblems(d.model.problems, V.filters()).length + " de " + d.model.problems.length;
     $("shortcutBar").hidden = !ui.tv;
     V.renderDrawer(false);
