@@ -80,7 +80,7 @@
     d.model.problems.forEach(p => p.proxyIds.forEach(id => { proxies[id] = (proxies[id] || 0) + 1; }));
     const proxyOptions = Object.entries(proxies).map(([id, n]) => {
       const proxy = d.model.proxies.find(x => x.id === id);
-      return '<option value="' + esc(id) + '"' + (f.proxy === id ? " selected" : "") + ">" + esc(proxy ? proxy.name : "Ponto de coleta " + id) + " (" + n + ")</option>";
+      return '<option value="' + esc(id) + '"' + (f.proxy === id ? " selected" : "") + ">" + esc(proxy ? proxy.name : id === "0" ? "Direto do servidor" : "Ponto de coleta " + id) + " (" + n + ")</option>";
     }).join("");
     const filtered = C.filterProblems(d.model.problems, f);
     const n = C.activeFilterCount(f);

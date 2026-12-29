@@ -218,6 +218,14 @@ b.lvl-great, b.lvl-good, b.lvl-warn, b.lvl-bad { color: var(--lc); }
 .wan-chart { margin-top: .4rem; margin-bottom: 1rem; }
 
 /* ------------------------------------------------------------------ modulos opcionais: trafego, rede local, servidores e energia */
+#sigPanel, #wxPanel { margin-bottom: 1rem; }
+.sig-nota { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; margin-right: .3rem; background: var(--border); } .sig-nota.ok { background: var(--green); } .sig-nota.atencao { background: var(--amber); } .sig-nota.ruim { background: var(--red); }
+.sig-card .metrics { grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr)); } .sig-card .metric { padding: .45rem .55rem; } .sig-card .metric b { font-size: 1rem; }
+.note a { color: var(--purple); }
+.sig-card h4 { margin: 0; font-size: .78rem; color: var(--muted); }
+.wx-horas { display: flex; align-items: flex-end; gap: .25rem; overflow-x: auto; margin-top: .8rem; padding-bottom: .3rem; }
+.wx-horas div { flex: 1 0 2.4rem; text-align: center; font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; } .wx-horas b { display: block; font-size: .82rem; color: var(--text); }
+.wx-horas i { display: block; width: .7rem; margin: .25rem auto; border-radius: .2rem .2rem 0 0; background: var(--blue); min-height: 2px; }
 #trafficPanel { margin-bottom: 1rem; } #trafficPanel .note, #pveBody .legend-line { margin-top: .8rem; } #trafficTotal { margin-bottom: .8rem; }
 .tr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .8rem; }
 .tr-card { --accent: var(--purple); display: grid; gap: .55rem; align-content: start; min-width: 0; background: var(--panel-2); border: 1px solid var(--border-soft); border-top: 3px solid var(--accent); border-radius: .9rem; padding: .75rem .85rem; }

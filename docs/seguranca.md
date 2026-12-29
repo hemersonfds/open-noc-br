@@ -15,6 +15,8 @@
 - O painel não devolve endereço IP, nem em mensagem de erro.
 - A senha do banco só chega ao banco, ao Zabbix e ao contêiner `copia`, que não tem internet. O token do Telegram só chega ao provisionamento e ao contêiner `resumo`.
 - Os [módulos opcionais](modulos.md#o-que-muda-na-segurança) fazem o servidor do Zabbix alcançar a sua rede local. Sem eles e sem o Telegram, ele fica preso na rede interna.
+- Usuário e senha dos modems só chegam ao contêiner [`sinais`](sinais.md#segurança), que é quem os lê.
+- O módulo [`clima`](modulos.md#clima) manda a posição aproximada da cidade a um serviço de fora. É o único que faz isso, e nasce desligado.
 - Os proxies falam com o servidor sem criptografia, porque estão na mesma máquina, numa rede interna do Docker. Não separe um proxy em outra máquina sem configurar isso.
 
 ## Nunca exponha o Zabbix

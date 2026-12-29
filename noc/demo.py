@@ -7,6 +7,8 @@ import hashlib
 import json
 import math
 import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from . import config as C
 
@@ -97,6 +99,37 @@ class ZabbixDemo:
             meio = {"W": (190, 45), "°C": (24.5, 1.6), "%": (52, 6), "V": (221, 3)}
             for s in c["home_assistant"]["sensores"]:
                 self._item(h, C.sensor(s), 0, lambda t, s=s: onda(t, *meio.get(s["unidade"], (10, 2)), "casa", s["chave"]))
+        if c["adguard"]:
+            h = self._host(C.HOST_ADGUARD, c["adguard"]["nome"], g, -500)
+            for k, conta in ((C.A_CONSULTAS, lambda t: int(onda(t, 48000, 2500, "dns"))), (C.A_BLOQUEADAS, lambda t: int(onda(t, 48000, 2500, "dns") * 0.137)), (C.A_TEMPO, lambda t: onda(t, 14, 3, "dnst")), (C.A_PROTECAO, lambda t: 1)):
+                self._item(h, k, 0, conta)
+        if c["clima"]:
+            h = self._host(C.HOST_CLIMA, "Clima", g, -500)
+            self._item(h, C.T_TUDO, 4, lambda t: json.dumps(self.clima(t)))
+            self._item(h, C.T_TEMPERATURA, 0, lambda t: self.clima(t)["temperatura"])
+        g = [(len(self.links) + 2, C.GRUPO_SINAIS)]
+        meio = {"fibra": {"rx": (-19.4, 0.3), "tx": (2.3, 0.1)}, "cabo": {"rx": (3.1, 0.6), "snr": (38.2, 0.5), "tx": (44.5, 0.8), "canais": (24, 0), "canais_tx": (4, 0), "erros": (4, 3)},
+                "movel": {"rsrp_4g": (-99, 4), "rsrq_4g": (-11, 1.2), "sinr_4g": (9, 3), "rsrp": (-92, 4), "rsrq": (-10.5, 1), "sinr": (14, 3), "temperatura": (46, 2)}, "satelite": {"ping": (31, 5), "perda": (0.2, 0.2), "obstrucao": (0.3, 0.1)}}
+        diz = {"banda": "n3", "banda_4g": "B3+B7", "estado": C.CONECTADA, "avisos": C.SEM_AVISO}
+        for s in c["sinais"]:
+            h = self._host(C.host_do_sinal(s), "Sinal - " + s["nome"], g, -500)
+            self._item(h, C.SITUACAO, 1, lambda t: "ok")
+            tem = s.get("medidas") or {**C.MEDIDAS[s["tipo"]], **C.TEXTOS[s["tipo"]]}
+            for k in tem:
+                if k in diz:
+                    self._item(h, C.medida(k), 1, lambda t, k=k: diz[k])
+                elif k in meio[s["tipo"]]:
+                    self._item(h, C.medida(k), 0, lambda t, k=k, s=s: abs(int(onda(t, *meio[s["tipo"]][k], s["link"], k))) if k in ("canais", "canais_tx", "erros") else onda(t, *meio[s["tipo"]][k], s["link"], k))
+
+    def clima(self, t):
+        """Um dia de sol com pancada no fim da tarde, sempre igual, na hora do fuso escolhido."""
+        local = datetime.fromtimestamp(t, ZoneInfo(self.cfg["fuso"]))
+        zero = local.replace(hour=0, minute=0, second=0, microsecond=0)
+        graus = lambda h: round(22.5 + 5.5 * math.sin((h - 9) / 24 * 2 * math.pi), 1)  # noqa: E731
+        chove = lambda h: {17: 2.4, 18: 5.1, 19: 1.2}.get(int(h) % 24, 0)  # noqa: E731
+        h = local.hour + local.minute / 60
+        return {"temperatura": graus(h), "sensacao": round(graus(h) + 0.8, 1), "umidade": int(88 - 3.2 * (graus(h) - 17)), "chuva": round(chove(h) / 4, 1), "vento": 9.0, "rajada": 21.0, "codigo": 81 if chove(h) else 2, "dia": int(6 <= h < 18),
+                "minima": 17.0, "maxima": 28.0, "chuva_do_dia": 8.7, "horas": [[(zero + timedelta(hours=n)).strftime("%Y-%m-%dT%H:00"), graus(n % 24), chove(n)] for n in range(48)]}
 
     def aparelho_fora(self, quem, t):
         """Só um aparelho falha, por 40 minutos a cada 6 horas: o último da lista que tem ping."""
@@ -235,7 +268,9 @@ class ZabbixDemo:
         if chave in C.VELOCIDADE.values():
             passo = max(1, self.cfg["medicao"]["velocidade_a_cada"]) * 60
             desvio = 7 * 60 * (int(item["hostid"]) % 5)
-        elif chave.startswith(("noc.roteador", "noc.proxmox", "noc.nobreak", "noc.sensor")):
+        elif chave.startswith(("noc.sinal", "noc.clima")):
+            passo, desvio = 300 if chave.startswith("noc.sinal") else 900, int(item["itemid"]) % 60
+        elif chave.startswith(("noc.roteador", "noc.proxmox", "noc.nobreak", "noc.sensor", "noc.adguard")):
             passo, desvio = 60, int(item["itemid"]) % 60
         elif chave == C.ROTAS or item["hostid"] == self._por_nome[C.HOST_CENTRAL]["hostid"]:
             passo, desvio = DIA, 8 * HORA

@@ -8,6 +8,9 @@ from datetime import datetime
 from . import config as C
 from . import contas
 
+TEMPO = {0: "Céu limpo", 1: "Quase limpo", 2: "Parcialmente nublado", 3: "Nublado", 45: "Neblina", 48: "Neblina com geada", 51: "Garoa fraca", 53: "Garoa", 55: "Garoa forte", 56: "Garoa congelante", 57: "Garoa congelante",
+         61: "Chuva fraca", 63: "Chuva", 65: "Chuva forte", 66: "Chuva congelante", 67: "Chuva congelante", 71: "Neve fraca", 73: "Neve", 75: "Neve forte", 77: "Neve", 80: "Pancadas fracas", 81: "Pancadas de chuva",
+         82: "Pancadas fortes", 85: "Pancadas de neve", 86: "Pancadas de neve", 95: "Trovoada", 96: "Trovoada com granizo", 99: "Trovoada com granizo"}
 VALE = 300                 # leitura mais velha que isso não diz nada sobre agora
 HORA = 3600
 ESTADO_NUT = {"OL": "Na tomada", "OB": "Na bateria", "LB": "Bateria no fim", "RB": "Pede bateria nova", "CHRG": "Carregando", "DISCHRG": "Descarregando", "BYPASS": "Em bypass",
@@ -30,6 +33,15 @@ def bytes_por_hora(tendencia, historico, passo=60):
     return saida
 
 
+def nota(tipo, medida, valor):
+    """"ok", "atencao" ou "ruim" pelos limites do config.py; None quando não há limite ou não há leitura."""
+    l = C.LIMITES.get((tipo, medida))
+    if valor is None or not l:
+        return None
+    dentro = lambda menor, maior: (menor is None or valor >= menor) and (maior is None or valor <= maior)  # noqa: E731
+    return "ok" if dentro(l[1], l[2]) else "atencao" if dentro(l[0], l[3]) else "ruim"
+
+
 class Rede:
     def __init__(self, leitor, guardado, limpo):
         self.L, self.cfg, self.limpo = leitor, leitor.cfg, limpo
@@ -37,6 +49,7 @@ class Rede:
         self._volume = guardado(self._ler_volume, 300, HORA)
         self._erros = guardado(self._ler_erros, 300, HORA)
         self._sensores = guardado(self._ler_sensores, 300, HORA)
+        self._dia = guardado(self._ler_dia, 300, HORA)
 
     def _n(self, host, chave, vale=VALE, vezes=1, casas=1):
         v = self.L.numero(host, chave, vale, vezes)
@@ -140,7 +153,60 @@ class Rede:
     def rede(self):
         c = self.cfg
         return {"generated_at": int(self.L.agora()), "roteador": self._roteador() if c["roteador"] else None, "aparelhos": [self._aparelho(a) for a in c["aparelhos"]], "proxmox": self._proxmox() if c["proxmox"] else None,
-                "nobreak": self._nobreak() if c["nobreak"] else None, "casa": self._casa() if c["home_assistant"] else None}
+                "nobreak": self._nobreak() if c["nobreak"] else None, "casa": self._casa() if c["home_assistant"] else None, "adguard": self._adguard() if c["adguard"] else None}
+
+    def _adguard(self):
+        H = C.HOST_ADGUARD
+        consultas, bloqueadas, protecao = self._n(H, C.A_CONSULTAS, casas=0), self._n(H, C.A_BLOQUEADAS, casas=0), self._n(H, C.A_PROTECAO)
+        return {"nome": self.cfg["adguard"]["nome"], "consultas": consultas, "bloqueadas": bloqueadas, "bloqueio_pct": round(bloqueadas / consultas * 100, 1) if consultas and bloqueadas is not None else None,
+                "tempo_ms": self._n(H, C.A_TEMPO, casas=2), "protecao": None if protecao is None else protecao == 1}
+
+    # ---------------------------------------------------------------- sinal das conexões e tempo lá fora
+    def _principais(self, tipo):
+        """As medidas que ganham desenho das últimas 24 horas."""
+        return {"fibra": ["rx"], "cabo": ["rx", "snr"], "movel": ["rsrp", "rsrp_4g"], "satelite": ["ping", "obstrucao"]}[tipo]
+
+    def _ler_dia(self):
+        pares = [((s["link"], k), C.host_do_sinal(s), C.medida(k)) for s in self.cfg["sinais"] for k in self._principais(s["tipo"])]
+        pares += [((s["link"], "erros"), C.host_do_sinal(s), C.medida("erros")) for s in self.cfg["sinais"] if s["tipo"] == "cabo"]
+        return self.L.historico(pares, self.L.agora() - 86400) if pares else {}
+
+    def _sinal(self, s, dia):
+        H, tipo, vale = C.host_do_sinal(s), s["tipo"], 3 * s["cada"] + 60
+        situacao, hora = self.L.valor(H, C.SITUACAO, vale)
+        lido = situacao == "ok"
+        medidas = []
+        for k, (nome, unidade) in C.MEDIDAS[tipo].items():
+            v = self._n(H, C.medida(k), vale, casas=2) if lido else None
+            if k == "erros":                # o que interessa é quanto subiu no dia
+                antes = dia.get((s["link"], k)) or []
+                v = int(sum(x for _, x in antes)) if antes and lido else None
+            if v is not None:
+                medidas.append({"id": k, "valor": v, "unidade": unidade, "nota": nota(tipo, k, v)})
+        textos = {k: v for k in C.TEXTOS[tipo] for v in [self.limpo(self.L.valor(H, C.medida(k), vale)[0] or "") if lido else ""] if v}
+        notas = [m["nota"] for m in medidas]
+        if textos.get("estado", C.CONECTADA) != C.CONECTADA:
+            notas.append("ruim")
+        if textos.get("avisos", C.SEM_AVISO) != C.SEM_AVISO:
+            notas.append("atencao")
+        return {"id": s["link"], "tipo": tipo, "estado": "sem_leitura" if not lido else "ruim" if "ruim" in notas else "atencao" if "atencao" in notas else "ok", "motivo": None if lido else self.limpo(situacao or ("a leitura parou" if hora else "ainda não houve leitura")),
+                "lido_em": hora, "medidas": medidas, "textos": textos, "dia": {k: [[t, round(v, 2)] for t, v in contas.reduzir(dia.get((s["link"], k)) or [], 96)] for k in self._principais(tipo)}}
+
+    def _clima(self):
+        nome = self.cfg["clima"]["nome"]
+        i = self.L.itens(C.HOST_CLIMA).get(C.T_TUDO)
+        h = self.L.zbx.chamar("history.get", {"output": ["clock", "value"], "history": 4, "itemids": [i["itemid"]], "sortfield": "clock", "sortorder": "DESC", "limit": 1}) if i else []
+        hora = int(h[0]["clock"]) if h else None
+        if not hora or self.L.agora() - hora > HORA:
+            return {"nome": nome, "lido_em": hora, "em_dia": False}
+        d = json.loads(h[0]["value"])
+        agora = datetime.fromtimestamp(self.L.agora(), self.L.fuso).strftime("%Y-%m-%dT%H:00")
+        horas = [[t[11:16], temp, chuva] for t, temp, chuva in d.pop("horas") if t >= agora][:24]
+        return dict(d, nome=nome, lido_em=hora, em_dia=True, texto=TEMPO.get(d.get("codigo"), "Sem descrição"), proximas=horas)
+
+    def sinais(self):
+        c, dia = self.cfg, self._dia.pegar()[0]
+        return {"generated_at": int(self.L.agora()), "links": [self._sinal(s, dia) for s in c["sinais"]], "clima": self._clima() if c["clima"] else None}
 
     def saude(self, diz):
         """Cada módulo está entregando dados? Aparelho que não responde ao ping é alerta, não problema do NOC."""
@@ -152,6 +218,8 @@ class Rede:
             olha.append(("proxmox", c["proxmox"]["nome"], C.HOST_PROXMOX, C.P_FORA))
         if c["nobreak"]:
             olha.append(("nobreak", c["nobreak"]["nome"], C.HOST_NOBREAK, C.nut("estado")))
+        if c["adguard"]:
+            olha.append(("adguard", c["adguard"]["nome"], C.HOST_ADGUARD, C.A_CONSULTAS))
         for i, rotulo, host, chave in olha:
             v, hora = self.L.valor(host, chave, 2 * VALE)
             diz(i, rotulo, "ok" if v is not None else "error" if hora else "unknown", "Entregando dados." if v is not None else "Parou de entregar dados." if hora else "Ainda não entregou nada. Veja docs/modulos.md.", hora)
@@ -160,3 +228,9 @@ class Rede:
             lidos = [self.L.valor(C.HOST_CASA, C.sensor(s), 2 * VALE) for s in ss]
             bons, horas = sum(v is not None for v, _ in lidos), [h for _, h in lidos if h]
             diz("home-assistant", C.NOME_CASA, "ok" if bons == len(ss) else "warn" if bons else "error" if horas else "unknown", "%d de %d sensores com leitura." % (bons, len(ss)), max(horas) if horas else None)
+        for s in c["sinais"]:
+            v, hora = self.L.valor(C.host_do_sinal(s), C.SITUACAO, 3 * s["cada"] + 60)
+            diz("sinal-" + s["link"], "Sinal: " + s["nome"], "ok" if v == "ok" else "error" if v or hora else "unknown", "Entregando dados." if v == "ok" else "Sem leitura: %s." % self.limpo(v) if v else "Parou de entregar dados." if hora else "Ainda não entregou nada. Veja docs/sinais.md.", hora)
+        if c["clima"]:
+            v, hora = self.L.valor(C.HOST_CLIMA, C.T_TEMPERATURA, HORA)
+            diz("clima", "Clima", "ok" if v is not None else "error" if hora else "unknown", "Entregando dados." if v is not None else "Parou de entregar dados." if hora else "Ainda não entregou nada.", hora)

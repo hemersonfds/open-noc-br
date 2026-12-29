@@ -126,6 +126,13 @@ destinos:
 #   endereco: http://192.0.2.20:8123
 #   sensores:
 #     - {nome: Tomada do rack, entidade: sensor.rack_potencia, unidade: W}
+# adguard: {endereco: http://192.0.2.10:3000}
+#
+# clima: {cidade: sao-paulo}      # manda a posição aproximada da cidade ao Open-Meteo; grátis só para uso não comercial
+#
+# sinais:                         # sinal da conexão, um leitor por link; só os aparelhos listados em docs/sinais.md
+#   - {link: fibra, leitor: onu_realtek, endereco: 192.0.2.2}
+#   - {link: reserva, leitor: starlink, endereco: 192.168.100.1}
 
 # Avisos no Telegram, pelo próprio Zabbix. O token do bot e o chat ficam no .env, nunca aqui.
 telegram:

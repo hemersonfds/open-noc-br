@@ -183,20 +183,22 @@ class Provisionador:
             quero[C.host_do_link(l)] = (C.nome_do_link(l), grupo, proxy, modelo[C.MODELO_LINK], None)
             for d in cfg["destinos"]:
                 quero[C.host_do_destino(l, d)] = (C.nome_do_destino(l, d), grupo, proxy, modelo[C.MODELO_DESTINO], d["endereco"])
-        macros, snmp, sem_segredo = {}, set(), dict(modulos.faltam_segredos(cfg, self.segredos))
-        dono = {"roteador": C.HOST_ROTEADOR, "proxmox": C.HOST_PROXMOX, "home_assistant": C.HOST_CASA}
+        macros, snmp, sem_segredo = {}, set(), {}
+        for m, s in modulos.faltam_segredos(cfg, self.segredos):
+            sem_segredo.setdefault(m, []).append(s)
+        dono = {"roteador": C.HOST_ROTEADOR, "proxmox": C.HOST_PROXMOX, "home_assistant": C.HOST_CASA, "adguard": C.HOST_ADGUARD}
         usados = {x[0] for x in quero.values()}
         for host, m in modulos.hosts(cfg, self.segredos).items():
             nome = m["nome"]               # o Zabbix não aceita dois nomes iguais, e o servidor "Proxmox" pode estar também no mapa
             while nome in usados:
                 nome += " (rede local)"
             usados.add(nome)
-            quero[host] = (nome, self.grupo(C.GRUPO_REDE), "0", modelo[m["modelo"]], m.get("endereco"))
+            quero[host] = (nome, self.grupo(m.get("grupo", C.GRUPO_REDE)), "0", modelo[m["modelo"]], m.get("endereco"))
             macros[host] = m.get("macros", [])
             if m.get("snmp"):
                 snmp.add(host)
         for m, s in sem_segredo.items():
-            print("  aviso: o módulo %s está no noc.yaml, mas falta %s no .env; por enquanto ele não mede" % (m, s), flush=True)
+            print("  aviso: o módulo %s está no noc.yaml, mas falta %s no .env; por enquanto ele não mede" % (m, " e ".join(s)), flush=True)
             if m != "roteador":            # o roteador ainda tem o ping
                 del quero[dono[m]]
         for host, h in existem.items():
@@ -389,7 +391,7 @@ def main():
             versao = Zabbix(z.url).chamar("apiinfo.version")
             if not versao.startswith("7.0."):
                 raise ErroZabbix("este projeto foi feito para o Zabbix 7.0 e encontrou o %s" % versao)
-            p = Provisionador(cfg, z, {s: os.environ.get(s, "").strip() for s in C.SEGREDOS.values()})
+            p = Provisionador(cfg, z, {s: os.environ.get(s, "").strip() for nomes in C.SEGREDOS.values() for s in nomes})
             if primeira:
                 # o host que vem de fábrica procura um agente que não existe aqui e ficaria em alerta para sempre
                 h = p.um("host.get", {"host": "Zabbix server"}, ["hostid"])

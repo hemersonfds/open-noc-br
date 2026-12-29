@@ -53,7 +53,7 @@ E o que ele faz com isso:
 - **Cópia do banco** todo dia, conferida, com [alerta se falhar](docs/copias-e-atualizacao.md).
 - **Painel em português e inglês.**
 
-E, se você tiver os equipamentos, os [módulos opcionais](docs/modulos.md): tráfego e volume de cada link pelo roteador, mapa da rede com o ping de cada aparelho e ponto de Wi-Fi, Proxmox, nobreak e sensores do Home Assistant. Todos nascem desligados.
+E, se você tiver os equipamentos, os [módulos opcionais](docs/modulos.md): tráfego e volume de cada link pelo roteador, mapa da rede com o ping de cada aparelho e ponto de Wi-Fi, Proxmox, nobreak, AdGuard, sensores do Home Assistant, o tempo lá fora e o [sinal da fibra, do cabo, do 4G/5G ou da Starlink](docs/sinais.md). Todos nascem desligados.
 
 Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 
@@ -62,7 +62,8 @@ Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 - [Como a medição funciona e quando vira alerta](docs/metodologia.md)
 - [Instalação passo a passo e requisitos](docs/instalacao.md)
 - [Fazer cada link sair pelo lugar certo](docs/saida-por-link.md)
-- [Módulos opcionais: roteador, rede local, Proxmox, nobreak e Home Assistant](docs/modulos.md)
+- [Módulos opcionais: roteador, rede local, Proxmox, nobreak, Home Assistant, AdGuard e clima](docs/modulos.md)
+- [Sinal das conexões: aparelhos aceitos e limites](docs/sinais.md)
 - [Teste de velocidade: opções e limites](docs/velocidade.md)
 - [Segurança: o que fica aberto e o que não pode ficar](docs/seguranca.md)
 - [Cópia de segurança e atualização](docs/copias-e-atualizacao.md)
@@ -83,7 +84,8 @@ Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 
 - No Docker Desktop (Windows e Mac) dá para ver a demonstração e medir a internet do computador, mas não separar os links nem ver as rotas. Para isso, use um Linux.
 - O teste de velocidade usa o Speedtest da Ookla, que é só para uso pessoal e não comercial, e nasce desligado até você aceitar os termos dela. Em empresa, use a [opção livre](docs/velocidade.md).
-- Não lê sinal de modem 4G ou 5G. Para o TP-Link NX620v, veja o [nx620v-suite](https://github.com/londresarthur/nx620v-suite).
+- O sinal só é lido nos [aparelhos da lista](docs/sinais.md), ou pelo Home Assistant.
+- O módulo de clima usa o Open-Meteo, que é grátis só para uso não comercial.
 - Só IPv4.
 - Os documentos estão só em português. Os nomes de alertas e itens dentro do Zabbix também.
 - O painel não tem senha. Ele nasce aberto só para o próprio computador; leia [segurança](docs/seguranca.md) antes de mudar isso.
@@ -96,7 +98,7 @@ O projeto é novo. Até aqui ele rodou em computador, máquinas virtuais e simul
 - **pfSense e OpenWrt.** Os roteadores testados foram OPNsense, MikroTik e Linux. No OPNsense, as regras foram gravadas direto na configuração, não clicadas na tela.
 - **Telegram com um bot de verdade.** O aviso, a volta ao normal e o resumo da velocidade foram testados contra um Telegram simulado.
 - **Placa ARM, como o Raspberry Pi.** O coletor e os testes automáticos rodaram em ARM só por emulação.
-- **Os módulos opcionais com equipamento de verdade.** Roteador, Proxmox, nobreak e Home Assistant foram testados contra programas que imitam cada um. O jeito de ligar o SNMP, o token e o NUT em [modulos.md](docs/modulos.md) segue a documentação de cada produto, mas ninguém ainda rodou esses passos num equipamento.
+- **Os módulos opcionais com equipamento de verdade.** Roteador, Proxmox, nobreak, Home Assistant, AdGuard e os leitores de sinal foram testados contra programas que imitam cada um. O jeito de ligar o SNMP, o token e o NUT em [modulos.md](docs/modulos.md) segue a documentação de cada produto, mas ninguém ainda rodou esses passos num equipamento.
 - **Uso contínuo.** Ninguém deixou esta versão ligada por semanas.
 - **Firefox e Safari.** O painel só foi visto no Edge e no Chromium.
 

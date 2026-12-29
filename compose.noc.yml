@@ -60,6 +60,8 @@ services:
       SNMP_COMUNIDADE: "${SNMP_COMUNIDADE:-}"
       PROXMOX_TOKEN: "${PROXMOX_TOKEN:-}"
       HOME_ASSISTANT_TOKEN: "${HOME_ASSISTANT_TOKEN:-}"
+      ADGUARD_USUARIO: "${ADGUARD_USUARIO:-}"
+      ADGUARD_SENHA: "${ADGUARD_SENHA:-}"
     volumes: ["./noc.yaml:/noc.yaml:ro", "segredos:/segredos"]
     networks: [interna]
     depends_on: {zabbix-web: {condition: service_started}}

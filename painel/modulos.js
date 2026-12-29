@@ -1,4 +1,4 @@
-/* modulos opcionais: trafego e volume por link, mapa da rede local, roteador, Proxmox, nobreak e sensores do Home Assistant.
+/* modulos opcionais: trafego e volume por link, sinal das conexoes, tempo, mapa da rede local, roteador, Proxmox, nobreak, AdGuard e sensores do Home Assistant.
    Cada quadro so aparece se o bloco dele estiver no noc.yaml. O mapa se desenha sozinho a partir de quem liga em quem. */
 (function () {
   "use strict";
@@ -10,6 +10,8 @@
   const ESTADO = { ok: ["No ar", "ok"], atencao: ["Perdendo pacotes", "warn"], fora: ["Não responde", "bad"], sem_leitura: ["Sem leitura", ""], sem_ping: ["Sem ping", ""] };
 
   $("trafficPanel").hidden = !tem.trafego;
+  $("sigPanel").hidden = !tem.sinais;
+  $("wxPanel").hidden = !tem.clima;
   $("rede").hidden = !tem.rede;
   document.querySelectorAll('[data-go="rede"]').forEach(b => { b.hidden = !tem.rede; });
 
@@ -48,6 +50,59 @@
         '<div class="tr-vol"><span>Hoje</span><b>' + volume(l.download.hoje === null && l.upload.hoje === null ? null : (l.download.hoje || 0) + (l.upload.hoje || 0)) + "</b><span>No mês</span><b>" + volume(l.download.mes === null && l.upload.mes === null ? null : total(l)) + '</b><div class="bar lvl-ref"><i style="width:' + (total(l) / maior * 100).toFixed(1) + '%"></i></div></div>' +
         (l.desde ? "<small>medido desde " + new Date(l.desde * 1000).toLocaleDateString("pt-BR", { timeZone: V.FUSO, day: "2-digit", month: "2-digit" }) + "</small>" : "") + "</article>";
     }).join(""));
+  };
+
+  /* ---------------------------------------------------------------- sinal das conexoes e tempo */
+  const NOTA = { ok: ["Bom", "ok"], atencao: ["Atenção", "warn"], ruim: ["Fora do normal", "bad"], sem_leitura: ["Sem leitura", ""] };
+  const MEDIDAS = {
+    fibra: { rx: "Recebido", tx: "Enviado" },
+    cabo: { rx: "Recebido", snr: "SNR", tx: "Enviado", canais: "Canais ↓", canais_tx: "Canais ↑", erros: "Erros, 24 h" },
+    movel: { rsrp: "RSRP", rsrq: "RSRQ", sinr: "SINR", rsrp_4g: "RSRP", rsrq_4g: "RSRQ", sinr_4g: "SINR", temperatura: "Modem", ligado: "Ligado há" },
+    satelite: { ping: "Resposta", perda: "Perda", obstrucao: "Obstruído", ligado: "Ligada há" }
+  };
+  const AJUDA = { cabo: "No cabo, o recebido é a média dos canais, o SNR (sinal sobre ruído) é o do pior canal e o enviado, o do mais forte.", movel: "No celular, RSRP é a força do sinal, RSRQ a qualidade e SINR o quanto ele passa do ruído." };
+  const DIA = { rx: "sinal recebido", snr: "sinal-ruído", rsrp: "força do 5G", rsrp_4g: "força do 4G", ping: "resposta", obstrucao: "céu obstruído" };
+  function sinal(s) {
+    const nomes = MEDIDAS[s.tipo], t = s.textos;
+    const valor = m => m.id === "ligado" ? C.formatDuration(m.valor) : fmt(m.valor, m.unidade === "" || m.unidade === "°C" ? 0 : m.id === "obstrucao" ? 2 : 1, m.unidade === "%" ? "%" : m.unidade ? " " + m.unidade : "");
+    const quadro = ms => ms.length ? '<div class="metrics">' + ms.map(m => medida((m.nota ? '<i class="sig-nota ' + m.nota + '" title="' + NOTA[m.nota][0] + '"></i>' : "") + nomes[m.id], valor(m))).join("") + "</div>" : "";
+    const de4g = m => /_4g$/.test(m.id), so = f => s.medidas.filter(f);
+    const corpo = s.tipo !== "movel" ? quadro(s.medidas) : (so(m => /^(rsrp|rsrq|sinr)$/.test(m.id)).length ? "<h4>5G" + (t.banda ? " · " + esc(t.banda) : "") + "</h4>" + quadro(so(m => /^(rsrp|rsrq|sinr)$/.test(m.id))) : "") +
+      (so(de4g).length ? "<h4>4G" + (t.banda_4g ? " · " + esc(t.banda_4g) : "") + "</h4>" + quadro(so(de4g)) : "") + quadro(so(m => m.id === "temperatura" || m.id === "ligado"));
+    const estado = (t.estado ? '<span class="tag ' + (t.estado === "Conectada" ? "ok" : "bad") + '">' + esc(t.estado) + "</span> " : "") + (t.avisos && t.avisos !== "nenhum" ? t.avisos.split(", ").map(a => '<span class="tag warn">' + esc(a) + "</span>").join(" ") : "");
+    /* um desenho so: o da primeira medida que tem historia */
+    const k = Object.keys(s.dia).find(x => s.dia[x].length > 1), p = k ? C.sparkPath(serie(s.dia[k]), 140, 34, { gapSeconds: 3600, smooth: true }) : "";
+    return '<article class="tr-card sig-card" style="--accent:' + V.opColor(s.id) + '"><header>' + V.logoChip(s.id) + "<strong>" + esc(V.opLabel(s.id)) + '</strong><span class="badge ' + NOTA[s.estado][1] + '">' + NOTA[s.estado][0] + "</span></header>" +
+      (estado ? "<div>" + estado + "</div>" : "") + (s.estado === "sem_leitura" ? '<p class="empty">' + esc(s.motivo) + "</p>" : corpo) +
+      (p ? '<div><svg class="spark" viewBox="0 0 140 34" preserveAspectRatio="none" role="img" aria-label="Últimas 24 horas"><path d="' + p + '"/></svg><small>' + DIA[k] + ", 24 h</small></div>" : "") + "</article>";
+  }
+
+  function tempo(x) {
+    $("wxName").textContent = x.nome;
+    if (!x.em_dia) { marca("wxState", x.lido_em ? "Sem resposta" : "Sem dados", "warn"); put("wxBody", '<p class="empty">O serviço do tempo ainda não respondeu.</p>'); return; }
+    marca("wxState", x.texto, x.codigo >= 95 || x.codigo === 82 || x.codigo === 65 ? "warn" : "");
+    const maior = Math.max(1, ...x.proximas.map(h => h[2] || 0));
+    put("wxBody", '<div class="metrics">' + [["Temperatura", fmt(x.temperatura, 0, " °C"), "sensação de " + fmt(x.sensacao, 0, " °C")], ["Mínima e máxima", fmt(x.minima, 0) + " / " + fmt(x.maxima, 0, " °C")], ["Umidade", fmt(x.umidade, 0, "%")],
+      ["Chuva hoje", fmt(x.chuva_do_dia, 1, " mm"), "previsão do dia"], ["Vento", fmt(x.vento, 0, " km/h"), "rajadas de " + fmt(x.rajada, 0, " km/h")]].map(t => medida(t[0], t[1], t[2])).join("") + "</div>" +
+      '<div class="wx-horas" role="img" aria-label="Temperatura e chuva nas próximas 24 horas">' + x.proximas.map(h => "<div><b>" + fmt(h[1], 0, "°") + '</b><i style="height:' + ((h[2] || 0) / maior * 2).toFixed(2) + 'rem" title="' + fmt(h[2], 1, " mm") + '"></i>' + (h[2] ? fmt(h[2], 1) + "<br>" : "") + h[0].slice(0, 2) + "h</div>").join("") + "</div>");
+  }
+
+  V.renderSignals = function () {
+    if (!tem.sinais && !tem.clima) return;
+    const r = V.store.signals.data;
+    if (!r) {
+      const erro = V.store.signals.error;
+      if (tem.sinais) marca("sigState", erro ? "Sem dados" : "Consultando", erro ? "warn" : "");
+      if (tem.clima) marca("wxState", erro ? "Sem dados" : "Consultando", erro ? "warn" : "");
+      return;
+    }
+    if (tem.sinais) {
+      const conta = e => r.links.filter(s => s.estado === e).length, ruins = conta("ruim"), mudos = conta("sem_leitura"), atentos = conta("atencao");
+      marca("sigState", ruins ? ruins + " fora do normal" : mudos ? mudos + " sem leitura" : atentos ? atentos + " pedindo atenção" : "Tudo bom", ruins ? "bad" : mudos || atentos ? "warn" : "ok");
+      put("sigCards", r.links.map(sinal).join(""));
+      put("sigAjuda", Object.keys(AJUDA).filter(t => r.links.some(s => s.tipo === t)).map(t => "<span>" + AJUDA[t] + "</span>").join(" "));
+    }
+    if (tem.clima) tempo(r.clima);
   };
 
   /* ---------------------------------------------------------------- mapa: da internet (esquerda) para os aparelhos (direita) */
@@ -158,6 +213,13 @@
     marca("powerState", n.estado === "ok" ? "Na tomada" : n.estado === "sem_leitura" ? "Sem leitura" : n.estados[0] || "Atenção", n.estado === "ok" ? "ok" : n.estado === "fora" ? "bad" : "warn");
   }
 
+  function dns(x) {
+    $("dnsName").textContent = x.nome;
+    marca("dnsState", x.protecao === null ? "Sem leitura" : x.protecao ? "Filtrando" : "Desligado", x.protecao === null ? "warn" : x.protecao ? "ok" : "bad");
+    put("dnsBody", x.consultas === null ? '<p class="empty">O AdGuard ainda não respondeu.</p>' : '<div class="metrics">' + medida("Consultas", fmt(x.consultas, 0), "no período guardado por ele") + medida("Bloqueadas", fmt(x.bloqueadas, 0), x.bloqueio_pct === null ? "" : fmt(x.bloqueio_pct, 1, "% do total")) +
+      medida("Tempo de resposta", fmt(x.tempo_ms, 1, " ms"), "em média") + "</div>");
+  }
+
   V.renderLan = function (d) {
     if (!tem.rede) return;
     const r = V.store.lan.data;
@@ -166,10 +228,11 @@
     marca("redeState", !vigiados.length ? "" : fora ? fora + " fora do ar" : mudos === vigiados.length ? "Sem leitura" : vigiados.length - mudos + " de " + vigiados.length + " no ar", fora ? "bad" : mudos ? "warn" : "ok");
     $("redeState").hidden = !vigiados.length;
     $("netPanel").hidden = !r.roteador && !r.aparelhos.length;
-    $("routerPanel").hidden = !r.roteador; $("pvePanel").hidden = !r.proxmox; $("powerPanel").hidden = !r.nobreak && !r.casa;
+    $("routerPanel").hidden = !r.roteador; $("pvePanel").hidden = !r.proxmox; $("powerPanel").hidden = !r.nobreak && !r.casa; $("dnsPanel").hidden = !r.adguard;
     if (!$("netPanel").hidden) mapa(r, d);
     if (r.roteador) roteador(r.roteador);
     if (r.proxmox) proxmox(r.proxmox);
     if (r.nobreak || r.casa) energia(r.nobreak, r.casa);
+    if (r.adguard) dns(r.adguard);
   };
 })();

@@ -37,6 +37,12 @@ home_assistant:
     - {nome: Tomada do rack, entidade: sensor.rack_potencia, unidade: W}
     - {nome: Temperatura do rack, entidade: sensor.rack_temperatura, unidade: °C}
     - {nome: Umidade do rack, entidade: sensor.rack_umidade, unidade: "%"}
+adguard: {endereco: http://192.0.2.10:3000}
+clima: {cidade: sao-paulo}
+sinais:
+  - {link: principal, leitor: home_assistant, tipo: fibra, medidas: {rx: sensor.fibra_rx, tx: sensor.fibra_tx}}
+  - {link: reserva, leitor: home_assistant, tipo: cabo, medidas: {rx: sensor.cabo_rx, snr: sensor.cabo_snr, tx: sensor.cabo_tx, canais: sensor.cabo_canais, erros: sensor.cabo_erros}}
+  - {link: chip, leitor: home_assistant, tipo: movel, medidas: {rsrp_4g: sensor.chip_rsrp, rsrq_4g: sensor.chip_rsrq, sinr_4g: sensor.chip_sinr, banda_4g: sensor.chip_banda}}
 
 destinos:
   - {nome: Google, endereco: www.google.com, grupo: Nuvem e trabalho, lugar: brasil}

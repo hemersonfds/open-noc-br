@@ -40,8 +40,10 @@ class Aplicacao:
         }
         if any(p["link"] for p in L.modulos.portas):
             self.rotas["/api/trafego"] = Guardado(L.modulos.trafego, 20)
-        if config.usa_rede_local(cfg):
+        if config.mostra_rede(cfg):
             self.rotas["/api/rede"] = Guardado(L.modulos.rede, 20)
+        if cfg["sinais"] or cfg["clima"]:
+            self.rotas["/api/sinais"] = Guardado(L.modulos.sinais, 20)
         self.detalhes = {l["id"]: Guardado(lambda i=l["id"]: L.link_detalhe(i), 10) for l in cfg["links"]}
         self.arquivos, versao = {}, hashlib.sha256()
         for p in sorted(PAGINA.rglob("*")):

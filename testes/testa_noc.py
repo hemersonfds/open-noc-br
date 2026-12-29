@@ -1,8 +1,11 @@
 """Testes do programa, sem Docker e sem rede: python -m unittest discover -s testes -p "testa_*.py" """
 import json
 import re
+import socket
+import struct
 import sys
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,7 +15,7 @@ import yaml
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
-from noc import auditoria, coletor, config as C, contas, copia, leitura, modulos, nobreak, preparar, provisionar, rede, resumo, rotas  # noqa: E402
+from noc import auditoria, coletor, config as C, contas, copia, leitores, leitura, modulos, nobreak, nx620v, preparar, provisionar, rede, resumo, rotas, sinais  # noqa: E402
 from noc.demo import ZabbixDemo  # noqa: E402
 from noc.leitura import Leitor  # noqa: E402
 
@@ -323,7 +326,7 @@ class Modulos(unittest.TestCase):
         self.assertNotIn("zabbix-server", yaml.safe_load(preparar.compose(cfg))["services"])
         self.assertNotIn("nobreak", yaml.safe_load(preparar.compose(cfg))["services"])
         L = Leitor(cfg, ZabbixDemo(cfg))
-        self.assertEqual({"trafego": False, "rede": False}, L.para_a_pagina(False)["modulos"])
+        self.assertEqual({"trafego": False, "rede": False, "sinais": False, "clima": False}, L.para_a_pagina(False)["modulos"])
         self.assertEqual([], [c for c in L.saude()["checks"] if c["id"] in ("roteador", "proxmox", "nobreak", "home-assistant")])
 
     def test_ligados(self):
@@ -374,6 +377,228 @@ class Modulos(unittest.TestCase):
         self.assertNotRegex(t, rotas.IPV4)
         for nao in ("ether1", "sensor.rack", ":8123"):
             self.assertNotIn(nao, t)
+
+
+def servidor(conversa):
+    """Um aparelho de mentira: atende uma conexão, segue a conversa e devolve a porta."""
+    s = socket.create_server(("127.0.0.1", 0))
+
+    def atende():
+        c, _ = s.accept()
+        with c, s:
+            try:
+                conversa(c)
+            except OSError:
+                pass
+    threading.Thread(target=atende, daemon=True).start()
+    return s.getsockname()[1]
+
+
+def http(respostas):
+    """urlopen de mentira: {fim do endereço: objeto}."""
+    class R:
+        def __init__(self, o):
+            self.o = o
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def read(self, *_):
+            return json.dumps(self.o).encode()
+    return mock.patch("urllib.request.urlopen", lambda pedido, timeout=0: R(next(o for fim, o in respostas.items() if pedido.full_url.endswith(fim))))
+
+
+class Sinais(unittest.TestCase):
+    LINKS = [{"id": x, "nome": x.upper()} for x in ("f", "c", "m", "s")]
+    CASA = {"endereco": "http://192.0.2.20:8123", "sensores": [{"nome": "T", "entidade": "sensor.t"}]}
+    LISTA = [{"link": "f", "leitor": "onu_realtek", "endereco": "192.0.2.2"}, {"link": "c", "leitor": "sagemcom_f3896", "endereco": "192.0.2.3"},
+             {"link": "m", "leitor": "nx620v", "endereco": "192.0.2.4"}, {"link": "s", "leitor": "starlink", "endereco": "192.168.100.1"}]
+
+    def cfg(self, **mudar):
+        return C.validar(exemplo(**dict({"links": self.LINKS, "sinais": self.LISTA}, **mudar)))
+
+    def test_configuracao(self):
+        cfg = self.cfg(clima={"nome": "Casa", "lat": -23.123456, "lon": -46.987654})
+        self.assertEqual((-23.12, -46.99), (cfg["clima"]["lat"], cfg["clima"]["lon"]))        # posição exata não sai daqui
+        self.assertFalse(cfg["sinais"][2]["ligar_ssh"])
+        i = self.LISTA[0]
+        for ruim in ([dict(i, leitor="outro")], [dict(i, link="nada")], [i, i], [dict(i, endereco="")], [dict(i, ligar_ssh=True)], [dict(i, senha="x")], [{"link": "f", "leitor": "home_assistant", "tipo": "fibra", "medidas": {"rx": "sensor.a"}}]):
+            with self.assertRaises(C.ErroConfig, msg=str(ruim)):
+                self.cfg(sinais=ruim)
+        for ruim in ({"tipo": "satelite", "medidas": {"ping": "sensor.a"}}, {"tipo": "fibra", "medidas": {}}, {"tipo": "fibra", "medidas": {"rsrp": "sensor.a"}}, {"tipo": "fibra", "medidas": {"rx": "../config"}}):
+            with self.assertRaises(C.ErroConfig, msg=str(ruim)):
+                self.cfg(sinais=[dict(ruim, link="f", leitor="home_assistant")], home_assistant=self.CASA)
+        for ruim in ({"cidade": "brasil"}, {"cidade": "sao-paulo", "lat": 1}, {"nome": "X", "lat": 100, "lon": 0}):
+            with self.assertRaises(C.ErroConfig, msg=str(ruim)):
+                self.cfg(clima=ruim)
+
+    def test_nomes_que_o_zabbix_aceita(self):
+        ms = provisionar.modelos(self.cfg(clima={"cidade": "brasilia"}, adguard={"endereco": "http://192.0.2.10"}, home_assistant=self.CASA))["zabbix_export"]["templates"]
+        self.assertEqual(3 + 4 + 3, len(ms))
+        for m in ms:                                                  # o nome técnico não aceita acento
+            self.assertRegex(m["template"], r"^[0-9A-Za-z_. -]+$")
+
+    def test_segredo_so_no_programa_que_le(self):
+        cfg = self.cfg()
+        nomes = ["SINAL_F_USUARIO", "SINAL_F_SENHA", "SINAL_M_SENHA"]
+        self.assertEqual(nomes, preparar.segredos_dos_sinais(cfg))
+        s = yaml.safe_load(preparar.compose(cfg))["services"]
+        self.assertTrue(set(nomes) <= set(s["sinais"]["environment"]))
+        self.assertFalse(any(n in json.dumps(v) for k, v in s.items() if k != "sinais" for n in nomes))
+        self.assertNotIn("zabbix-server", s)                          # sem outro módulo, o Zabbix continua sem saída para a rede
+        self.assertIn("SINAL_M_SENHA=", preparar.env(cfg, "", "1")[0])
+        self.assertNotIn("192.0.2.2", json.dumps(provisionar.modelos(cfg)))
+        with self.assertRaisesRegex(leitores.ErroSinal, "SINAL_F_USUARIO e SINAL_F_SENHA"):
+            sinais.segredos(cfg["sinais"][0], {})
+
+    def test_fibra_por_telnet(self):
+        def onu(c):
+            def le(n=0):
+                t = b""
+                while not t.endswith(b"\r"):
+                    t += c.recv(1)
+                return t.replace(b"\xff\xfe\x01", b"").replace(b"\xff\xfc\x18", b"")[:-1].decode()
+            c.sendall(b"\xff\xfb\x01\xff")          # oferta de opção, e outra cortada no meio
+            c.sendall(b"\xfd\x18login: ")
+            quem = le()
+            c.sendall(b"Password: ")
+            if (quem, le()) != ("alguem", "certa"):
+                c.sendall(b"\r\nLogin incorrect\r\nlogin: ")
+                return
+            c.sendall(b"\r\nBusyBox\r\nAP# ")
+            while True:
+                t = le()
+                visto.append(t)
+                c.sendall({"diag": b"diag\r\nRTK.0> ", "pon get transceiver rx-power": b"\r\nRx Power: -18.75  dBm\r\nRTK.0> ", "pon get transceiver tx-power": b"\r\nTx Power: 2.5  dBm\r\nRTK.0> "}.get(t, b"\r\nAP# "))
+        visto = []
+        s = {"endereco": "127.0.0.1", "porta": servidor(onu)}
+        self.assertEqual({"rx": -18.75, "tx": 2.5}, leitores.onu_realtek(s, {"USUARIO": "alguem", "SENHA": "certa"}))
+        self.assertEqual(["diag", "pon get transceiver rx-power", "pon get transceiver tx-power"], visto[:3])
+        s["porta"] = servidor(onu)
+        with self.assertRaisesRegex(leitores.ErroSinal, "não aceitou"):
+            leitores.onu_realtek(s, {"USUARIO": "alguem", "SENHA": "errada"})
+
+    def test_cabo(self):
+        desce = [{"channelType": "sc_qam", "power": 4.0, "snr": 38, "rxMer": 380, "uncorrectedErrors": 3, "lockStatus": True}, {"channelType": "sc_qam", "power": 2.0, "snr": 36, "uncorrectedErrors": 0, "lockStatus": True},
+                 {"channelType": "ofdm", "power": 30, "rxMer": 410, "uncorrectedErrors": 1, "lockStatus": True}, {"channelType": "sc_qam", "power": -40.0, "snr": 0, "lockStatus": False}]
+        with http({"/downstream": {"downstream": {"channels": desce}}, "/upstream": {"upstream": {"channels": [{"channelType": "atdma", "power": 44.5, "lockStatus": True}, {"channelType": "ofdma", "power": 412, "lockStatus": True}]}}}):
+            self.assertEqual({"rx": 3.0, "canais": 3, "canais_tx": 2, "erros": 4, "snr": 36, "tx": 44.5}, leitores.sagemcom_f3896({"endereco": "192.0.2.3"}, {}))
+        with http({"/downstream": {"outra": 1}, "/upstream": {}}), self.assertRaisesRegex(leitores.ErroSinal, "não é a que"):
+            leitores.sagemcom_f3896({"endereco": "192.0.2.3"}, {})
+
+    @staticmethod
+    def antena(*campos):
+        """Resposta da Starlink montada à mão: [(número, valor)], com float em 4 bytes e bloco como bytes."""
+        def num(v):
+            saida = b""
+            while v > 127:
+                saida, v = saida + bytes([v & 127 | 128]), v >> 7
+            return saida + bytes([v])
+
+        def msg(cs):
+            return b"".join(num(n << 3 | 5) + struct.pack("<f", v) if isinstance(v, float) else num(n << 3) + num(v) if isinstance(v, int) else num(n << 3 | 2) + num(len(b := v if isinstance(v, bytes) else msg(v))) + b for n, v in cs)
+        return msg([(2004, list(campos))])
+
+    def test_starlink(self):
+        boa = self.antena((1, b"ut01234567"), (2, [(1, 90000)]), (1003, 0.012), (1004, [(1, 0.0025), (5, 0)]), (1009, 28.5))
+        self.assertEqual({"estado": "Conectada", "avisos": "nenhum", "perda": 1.2, "ping": 28.5, "obstrucao": 0.25, "ligado": 90000}, leitores.estado_starlink(boa))
+        ruim = leitores.estado_starlink(self.antena((1014, [(1, 6)]), (1005, [(3, 1), (6, 1), (9, 1)])))
+        self.assertEqual(("Obstruída", "mais lenta por calor, cabo de rede lento"), (ruim["estado"], ruim["avisos"]))
+        self.assertNotIn("ping", ruim)
+        self.assertEqual("Sem conexão", leitores.estado_starlink(self.antena((1014, [(1, 99)])))["estado"])
+        for lixo in (b"", b"\xff\xff", boa[:-3]):
+            with self.assertRaises(leitores.ErroSinal):
+                leitores.estado_starlink(lixo)
+
+    def test_starlink_pela_rede(self):
+        boa = self.antena((1009, 30.0))
+        quadro = lambda tipo, marcas, fluxo, d: len(d).to_bytes(3, "big") + bytes([tipo, marcas]) + fluxo.to_bytes(4, "big") + d  # noqa: E731
+
+        def prato(c):
+            c.recv(4096)
+            corpo = b"\0" + struct.pack(">I", len(boa)) + boa
+            tudo = quadro(4, 0, 0, b"") + quadro(6, 0, 0, b"12345678") + quadro(1, 4, 1, b"\x88") + quadro(0, 0, 1, corpo[:7]) + quadro(0, 8, 1, b"\x02" + corpo[7:] + b"\0\0") + quadro(1, 5, 1, b"\x88")
+            for i in range(0, len(tudo), 5):
+                c.sendall(tudo[i:i + 5])
+            while c.recv(4096):                                       # as confirmações do cliente
+                pass
+        self.assertEqual(30.0, leitores.starlink({"endereco": "127.0.0.1", "porta": servidor(prato)}, {})["ping"])
+        with self.assertRaisesRegex(leitores.ErroSinal, "encerrou"):
+            leitores.starlink({"endereco": "127.0.0.1", "porta": servidor(lambda c: c.recv(4096))}, {})
+
+    def test_nx620v(self):
+        # vetor do FIPS-197, apêndice C.1
+        self.assertEqual("69c4e0d86a7b0430d8cdb78070b4c55a", nx620v.aes_cbc(bytes(range(16)), bytes(16), bytes.fromhex("00112233445566778899aabbccddeeff"))[:16].hex())
+        x = 65535
+        lte, nr = [7, 1, 1, x, x, x, 60, 20, -368, -44, x, 11, x, x, 1300], [11, 1, 1, x, x, x, 70, 64, x, x, x, 80, x, x, 630000]
+        texto = "\r\n".join(["@@LIGADO@@", "93784.11 1.0", "@@CELULA@@", "+ECELL: 2," + ",".join(map(str, lte + nr)), "OK", "@@BANDAS@@", '+EDMFAPP: 6,4,"LTE PCC",3,1,2', '+EDMFAPP: 6,4,"LTE SCC0",1,0,7,2',
+                              '+EDMFAPP: 6,4,"LTE SCC1",0,0,28,2', '+EDMFAPP: 6,4,"NR PCC",78,1', "@@CALOR@@", '+QTEMP: "soc_max","51"', "@@FIM@@", ""])
+        certo = {"rsrp_4g": -92.0, "rsrq_4g": -11.0, "sinr_4g": 11, "banda_4g": "B3+B7", "rsrp": -86, "rsrq": -11.0, "sinr": 17.0, "banda": "n78", "ligado": 93784, "temperatura": 51.0}
+        self.assertEqual(certo, nx620v.decifrar(texto))
+        self.assertEqual({}, nx620v.celulas("+ECELL: 1," + ",".join(["7"] + ["65535"] * 14)))          # não mediu: não vira número
+        s, senha = {"endereco": "192.0.2.4", "ligar_ssh": False}, {"SENHA": "x"}
+        with mock.patch.object(nx620v, "_ssh", return_value="Connection refused"), mock.patch.object(nx620v._Pagina, "ligar_ssh") as liga:
+            with self.assertRaisesRegex(leitores.ErroSinal, "ligar_ssh"):
+                nx620v.nx620v(s, senha)
+            liga.assert_not_called()                                    # sem o "true" no noc.yaml ninguém mexe no modem
+        with mock.patch.object(nx620v, "_ssh", side_effect=["Connection refused", texto]), mock.patch.object(nx620v._Pagina, "ligar_ssh") as liga, mock.patch("time.sleep"):
+            self.assertEqual(certo, nx620v.nx620v(dict(s, ligar_ssh=True), senha))
+            liga.assert_called_once()
+        with mock.patch.object(nx620v, "_ssh", return_value="Permission denied"), mock.patch.object(nx620v._Pagina, "ligar_ssh") as liga:
+            with self.assertRaisesRegex(leitores.ErroSinal, "senha"):
+                nx620v.nx620v(dict(s, ligar_ssh=True), senha)
+            liga.assert_not_called()
+
+    def test_so_ha_consulta_no_modem(self):
+        for _, c in nx620v.COMANDOS:
+            self.assertRegex(c, r"^(cat /proc/uptime|/usr/sbin/mobile_cli send_at_cmd 'AT\+(ECELL|EDMFAPP=6,4|QTEMP)' 2>&1)$")
+
+    def test_falha_vira_motivo(self):
+        s = {"link": "f", "leitor": "starlink", "endereco": "192.0.2.9"}
+        for erro, diz in ((leitores.ErroSinal("porque sim"), "porque sim"), (OSError("192.0.2.9 recusou"), "sem conexão com o aparelho (OSError)"), (KeyError("x"), "a leitura falhou (KeyError)")):
+            with mock.patch.dict(sinais.LER, starlink=mock.Mock(side_effect=erro)):
+                self.assertEqual({C.SITUACAO: diz}, sinais.uma_leitura(s))
+
+    def test_home_assistant(self):
+        s = {"tipo": "movel", "casa": "http://192.0.2.20:8123", "medidas": {"rsrp": "sensor.a", "banda": "sensor.b", "sinr": "sensor.c"}}
+        with http({"sensor.a": {"state": "-91.5"}, "sensor.b": {"state": "n78"}, "sensor.c": {"state": "unavailable"}}):
+            self.assertEqual({"rsrp": -91.5, "banda": "n78"}, leitores.home_assistant(s, {"TOKEN": "x"}))
+
+    def test_notas(self):
+        self.assertEqual(["ruim", "atencao", "ok", "ok", "ruim"], [rede.nota("fibra", "rx", v) for v in (-31, -28, -27, -8, -7)])
+        self.assertEqual(["ok", "atencao", "ruim"], [rede.nota("satelite", "obstrucao", v) for v in (0, 3, 6)])
+        self.assertIsNone(rede.nota("cabo", "canais", 3))
+        for tipo, ms in C.ALERTA_SINAL.items():                     # um alerta nunca dispara com a tela verde
+            for m, (menor, maior) in ms.items():
+                for v in ([menor - 1] if menor is not None else []) + ([maior + 1] if maior is not None else []):
+                    self.assertEqual("ruim", rede.nota(tipo, m, v), (tipo, m, v))
+
+    def test_painel(self):
+        cfg = C.ler(RAIZ / "demo/noc.yaml")
+        r = Leitor(cfg, ZabbixDemo(cfg)).modulos.sinais()
+        self.assertEqual(["fibra", "cabo", "movel"], [s["tipo"] for s in r["links"]])
+        self.assertTrue(all(s["estado"] in ("ok", "atencao") and s["medidas"] for s in r["links"]))
+        self.assertGreater(next(m["valor"] for m in r["links"][1]["medidas"] if m["id"] == "erros"), 100)       # soma do dia, não a última leitura
+        self.assertEqual(24, len(r["clima"]["proximas"]))
+        self.assertNotRegex(json.dumps(r), r"sensor\.|192\.0")
+
+        class Mudo(ZabbixDemo):
+            def _ultimo(self, item):
+                return (0, "") if item["key_"].startswith("noc.sinal") and item["key_"] != C.SITUACAO else (int(self.agora()), "o aparelho não aceitou o usuário e a senha") if item["key_"] == C.SITUACAO else super()._ultimo(item)
+        s = Leitor(cfg, Mudo(cfg)).modulos.sinais()["links"][0]
+        self.assertEqual(("sem_leitura", []), (s["estado"], s["medidas"]))
+        self.assertIn("não aceitou", s["motivo"])
+
+    def test_adguard_so_guarda_totais(self):
+        cfg = self.cfg(sinais=None, adguard={"endereco": "http://192.0.2.10:3000"})
+        m = provisionar.modelos(cfg)["zabbix_export"]["templates"][3]
+        js = m["items"][0]["preprocessing"][0]["parameters"][0]
+        self.assertNotRegex(js, "top_")
+        self.assertNotIn("192.0.2.10", json.dumps(m))
+        self.assertEqual([("adguard", "ADGUARD_USUARIO"), ("adguard", "ADGUARD_SENHA")], modulos.faltam_segredos(cfg, {}))
 
 
 class Pagina(unittest.TestCase):

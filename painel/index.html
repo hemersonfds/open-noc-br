@@ -151,6 +151,17 @@
         </div>
         <div class="chart-box tall"><div id="wanChart" class="chart" role="img" aria-label="Histórico de resposta ou perda de pacotes dos links"></div><p id="wanEmpty" class="empty overlay" hidden></p></div>
       </article>
+      <article class="panel" id="sigPanel" hidden>
+        <div class="panel-head"><div><small>SINAL</small><h3>Sinal de cada conexão</h3></div><span class="state-tag" id="sigState">Consultando</span></div>
+        <div id="sigCards" class="tr-grid"></div>
+        <p class="note">Lido no próprio modem ou na antena. O desenho mostra as últimas 24 horas. Sinal fora do normal costuma aparecer antes da queda.</p>
+        <p class="note" id="sigAjuda"></p>
+      </article>
+      <article class="panel" id="wxPanel" hidden>
+        <div class="panel-head"><div><small>TEMPO LÁ FORA</small><h3 id="wxName"></h3></div><span class="state-tag" id="wxState">Consultando</span></div>
+        <div id="wxBody"></div>
+        <p class="note">Chuva forte pesa mais em rádio, celular e satélite. Dados do tempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
+      </article>
       <article class="panel" id="trafficPanel" hidden>
         <div class="panel-head"><div><small>TRÁFEGO</small><h3>Quanto está passando em cada link</h3></div><span class="state-tag" id="trafficState">Consultando</span></div>
         <div id="trafficTotal" class="metrics"></div>
@@ -240,6 +251,7 @@
       <div class="rede-dupla">
         <article class="panel" id="routerPanel" hidden><div class="panel-head"><div><small>ROTEADOR</small><h3 id="routerName"></h3></div><span class="state-tag" id="routerState">Consultando</span></div><div id="routerBody"></div></article>
         <article class="panel" id="powerPanel" hidden><div class="panel-head"><div><small>ENERGIA E AMBIENTE</small><h3>Nobreak e sensores</h3></div><span class="state-tag" id="powerState">Consultando</span></div><div id="powerBody"></div></article>
+        <article class="panel" id="dnsPanel" hidden><div class="panel-head"><div><small>FILTRO DE ANÚNCIOS (DNS)</small><h3 id="dnsName"></h3></div><span class="state-tag" id="dnsState">Consultando</span></div><div id="dnsBody"></div></article>
       </div>
       <article class="panel" id="pvePanel" hidden><div class="panel-head"><div><small>SERVIDORES</small><h3 id="pveName"></h3></div><span class="state-tag" id="pveState">Consultando</span></div><div id="pveBody"></div></article>
     </section>

@@ -436,4 +436,4 @@ class Leitor:
                 "lugares": {k: {"label": C.LUGARES[k]["nome"], "lat": C.LUGARES[k]["lat"], "lon": C.LUGARES[k]["lon"], "kind": "area" if C.LUGARES[k].get("area") else "city"} for k in sorted(usados)},
                 "destinos": {d["nome"]: d["lugar"] for d in self.cfg["destinos"] if d["lugar"]},
                 "velocidade": {"cada_min": m["velocidade_a_cada"], "programa": {"librespeed": "LibreSpeed", "ookla": "Speedtest da Ookla"}[m["programa_velocidade"]]}, "rotas": m["rotas_as"],
-                "modulos": {"trafego": any(p["link"] for p in self.modulos.portas), "rede": C.usa_rede_local(self.cfg)}}
+                "modulos": {"trafego": any(p["link"] for p in self.modulos.portas), "rede": C.mostra_rede(self.cfg), "sinais": bool(self.cfg["sinais"]), "clima": bool(self.cfg["clima"])}}

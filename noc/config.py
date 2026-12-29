@@ -17,8 +17,37 @@ CORES = ["#a855f7", "#10b981", "#38bdf8", "#f59e0b", "#e11d48", "#4f46e5", "#65a
 
 
 # Módulos opcionais: bloco que não está no noc.yaml não existe em lugar nenhum, nem no Zabbix nem na tela.
-MODULOS = ["roteador", "aparelhos", "proxmox", "nobreak", "home_assistant"]
-SEGREDOS = {"roteador": "SNMP_COMUNIDADE", "proxmox": "PROXMOX_TOKEN", "home_assistant": "HOME_ASSISTANT_TOKEN"}
+DA_REDE = ["roteador", "aparelhos", "proxmox", "nobreak", "home_assistant", "adguard"]     # os que aparecem em "Rede local"
+MODULOS = DA_REDE + ["sinais", "clima"]
+SEGREDOS = {"roteador": ["SNMP_COMUNIDADE"], "proxmox": ["PROXMOX_TOKEN"], "home_assistant": ["HOME_ASSISTANT_TOKEN"], "adguard": ["ADGUARD_USUARIO", "ADGUARD_SENHA"]}
+
+# Sinal das conexões. Cada leitor sabe conversar com um aparelho só; "cada" é o intervalo em segundos.
+LEITORES = {
+    "onu_realtek": {"tipo": "fibra", "segredos": ["USUARIO", "SENHA"], "cada": 300},
+    "sagemcom_f3896": {"tipo": "cabo", "segredos": [], "cada": 300},
+    "nx620v": {"tipo": "movel", "segredos": ["SENHA"], "cada": 300},
+    "starlink": {"tipo": "satelite", "segredos": [], "cada": 60},
+    "home_assistant": {"tipo": None, "segredos": [], "cada": 300},       # o tipo e as medidas quem diz é a pessoa
+}
+MEDIDAS = {
+    "fibra": {"rx": ("sinal recebido", "dBm"), "tx": ("sinal enviado", "dBm")},
+    "cabo": {"rx": ("sinal recebido", "dBmV"), "snr": ("relação sinal-ruído, pior canal", "dB"), "tx": ("sinal enviado, canal mais forte", "dBmV"), "canais": ("canais de descida", ""),
+             "canais_tx": ("canais de subida", ""), "erros": ("erros sem correção", "")},
+    "movel": {"rsrp": ("5G, força do sinal (RSRP)", "dBm"), "rsrq": ("5G, qualidade (RSRQ)", "dB"), "sinr": ("5G, sinal sobre ruído (SINR)", "dB"), "rsrp_4g": ("4G, força do sinal (RSRP)", "dBm"),
+              "rsrq_4g": ("4G, qualidade (RSRQ)", "dB"), "sinr_4g": ("4G, sinal sobre ruído (SINR)", "dB"), "temperatura": ("temperatura do modem", "°C"), "ligado": ("ligado há", "s")},
+    "satelite": {"ping": ("resposta até a rede da Starlink", "ms"), "perda": ("perda até a rede da Starlink", "%"), "obstrucao": ("céu obstruído", "%"), "ligado": ("ligada há", "s")},
+}
+TEXTOS = {"fibra": {}, "cabo": {}, "movel": {"banda": "5G, bandas em uso", "banda_4g": "4G, bandas em uso"}, "satelite": {"estado": "situação", "avisos": "avisos da antena"}}
+# (atenção a partir de, bom a partir de, bom até, atenção até); fora disso é ruim. None: esse lado não tem limite.
+# Fibra: -27 dBm é o limite de um receptor GPON classe B+ e -30 o de um C+; acima de -8 ele satura.
+LIMITES = {
+    ("fibra", "rx"): (-30, -27, -8, -8), ("fibra", "tx"): (-1, 0, 5, 6), ("cabo", "rx"): (-12, -10, 10, 12), ("cabo", "snr"): (30, 33, None, None), ("cabo", "tx"): (30, 35, 51, 54),
+    ("movel", "rsrp"): (-105, -95, None, None), ("movel", "rsrq"): (-15, -10, None, None), ("movel", "sinr"): (0, 13, None, None),
+    ("movel", "rsrp_4g"): (-105, -95, None, None), ("movel", "rsrq_4g"): (-15, -10, None, None), ("movel", "sinr_4g"): (0, 13, None, None),
+    ("satelite", "obstrucao"): (None, None, 1, 5), ("satelite", "perda"): (None, None, 1, 5),
+}
+# Quando vira alerta. No celular o corte é mais baixo que o "ruim" da tela: muita gente vive bem com sinal fraco.
+ALERTA_SINAL = {"fibra": {"rx": (-30, -8), "tx": (-1, 6)}, "cabo": {"rx": (-12, 12), "snr": (30, None), "tx": (30, 54)}, "movel": {"rsrp": (-115, None), "rsrp_4g": (-115, None)}, "satelite": {"obstrucao": (None, 5)}}
 
 
 class ErroConfig(Exception):
@@ -289,9 +318,7 @@ def _home_assistant(h):
     if h is None:
         return None
     _so(h, ["endereco", "sensores"], "home_assistant")
-    url = str(h.get("endereco") or "").rstrip("/")
-    if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?", url):
-        raise ErroConfig("home_assistant, endereco: escreva como http://192.0.2.20:8123")
+    url = _http(h.get("endereco"), "home_assistant, endereco", "http://192.0.2.20:8123")
     lista = h.get("sensores")
     if not isinstance(lista, list) or not 1 <= len(lista) <= 60:
         raise ErroConfig("home_assistant, sensores: liste de 1 a 60 sensores")
@@ -309,6 +336,83 @@ def _home_assistant(h):
         saida.append({"chave": chave(nome), "nome": nome, "entidade": e, "unidade": u})
     _sem_repetir([s["nome"] for s in saida], "home_assistant, sensores")
     return {"endereco": url, "sensores": saida}
+
+
+def _http(valor, onde, exemplo):
+    url = str(valor or "").rstrip("/")
+    if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d{1,5})?", url):
+        raise ErroConfig("%s: escreva como %s" % (onde, exemplo))
+    return url
+
+
+def _adguard(a):
+    if a is None:
+        return None
+    _so(a, ["nome", "endereco"], "adguard")
+    return {"nome": _nome(a.get("nome") or "AdGuard Home", "adguard"), "endereco": _http(a.get("endereco"), "adguard, endereco", "http://192.0.2.10:3000")}
+
+
+def _clima(c):
+    if c is None:
+        return None
+    _so(c, ["cidade", "nome", "lat", "lon"], "clima")
+    if c.get("cidade"):
+        k = c["cidade"]
+        if len(c) > 1:
+            raise ErroConfig("clima: use cidade, ou então nome, lat e lon")
+        if k not in LUGARES or LUGARES[k].get("area"):
+            raise ErroConfig("clima: %r não é uma cidade de noc/lugares.json; escreva nome, lat e lon" % k)
+        return {"nome": LUGARES[k]["nome"], "lat": round(LUGARES[k]["lat"], 2), "lon": round(LUGARES[k]["lon"], 2)}
+    # duas casas dão cerca de 1 km: basta para o tempo e não entrega a casa de ninguém ao serviço de fora
+    return {"nome": _nome(c.get("nome"), "clima, nome"), "lat": round(_numero(c.get("lat"), "clima, lat", -90, 90), 2), "lon": round(_numero(c.get("lon"), "clima, lon", -180, 180), 2)}
+
+
+def _sinais(lista, links, casa):
+    if lista is None:
+        return []
+    if not isinstance(lista, list):
+        raise ErroConfig("sinais: é uma lista, com um item por link")
+    saida, vistos, nomes = [], set(), {l["id"]: l["nome"] for l in links}
+    for n, s in enumerate(lista):
+        onde = "sinais, item %d" % (n + 1)
+        leitor = s.get("leitor") if isinstance(s, dict) else None
+        if leitor not in LEITORES:
+            raise ErroConfig("%s: leitor %r: use um de %s" % (onde, leitor, ", ".join(LEITORES)))
+        da_casa = leitor == "home_assistant"
+        _so(s, ["link", "leitor"] + (["tipo", "medidas"] if da_casa else ["endereco"]) + (["ligar_ssh"] if leitor == "nx620v" else []), onde)
+        link = s.get("link")
+        if link not in nomes:
+            raise ErroConfig("%s: não há link com o id %r" % (onde, link))
+        if link in vistos:
+            raise ErroConfig("%s: o link %r já tem um leitor" % (onde, link))
+        vistos.add(link)
+        x = {"link": link, "nome": nomes[link], "leitor": leitor, "tipo": LEITORES[leitor]["tipo"], "cada": LEITORES[leitor]["cada"]}
+        if da_casa:
+            if not casa:
+                raise ErroConfig('%s: o leitor home_assistant usa o endereço e o token do bloco "home_assistant", que não está no noc.yaml' % onde)
+            if s.get("tipo") not in ("fibra", "cabo", "movel"):
+                raise ErroConfig("%s: tipo %r: use fibra, cabo ou movel" % (onde, s.get("tipo")))
+            aceitas = list(MEDIDAS[s["tipo"]]) + list(TEXTOS[s["tipo"]])
+            m = _so(s.get("medidas"), aceitas, onde + ", medidas")
+            if not m:
+                raise ErroConfig("%s: medidas: diga pelo menos uma, como rx: sensor.modem_rx" % onde)
+            for e in m.values():
+                if not re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", str(e)):
+                    raise ErroConfig("%s: entidade %r: copie do Home Assistant, como sensor.modem_rx" % (onde, e))
+            x.update(tipo=s["tipo"], medidas=dict(m))
+        else:
+            x["endereco"] = _endereco(s.get("endereco"), onde)
+        if leitor == "nx620v":
+            x["ligar_ssh"] = s.get("ligar_ssh", False)
+            if not isinstance(x["ligar_ssh"], bool):
+                raise ErroConfig("%s: ligar_ssh é true ou false" % onde)
+        saida.append(x)
+    return saida
+
+
+def segredos_do_sinal(s):
+    """Os nomes no .env do usuário e da senha que o leitor pede: SINAL_FIBRA_SENHA."""
+    return {k: "SINAL_%s_%s" % (s["link"].upper().replace("-", "_"), k) for k in LEITORES[s["leitor"]]["segredos"]}
 
 
 def validar(d):
@@ -369,7 +473,7 @@ def validar(d):
         raise ErroConfig("copia, ligada: é true ou false")
     links = _links(d.get("links"), rede)
     destinos = _destinos(d.get("destinos"))
-    roteador = _roteador(d.get("roteador"), links)
+    roteador, casa = _roteador(d.get("roteador"), links), _home_assistant(d.get("home_assistant"))
     return {
         "nome": nome, "fuso": fuso, "painel": painel, "zabbix": zabbix, "origem": origem, "links": links, "rede": rede, "referencias": refs,
         "medicao": {"ping_a_cada": _numero(m.get("ping_a_cada", 60), "medicao, ping_a_cada", 30, 600, True), "velocidade_a_cada": 0 if falta_aceite else velocidade,
@@ -381,7 +485,7 @@ def validar(d):
         "telegram": {"ligado": t.get("ligado", False), "gravidade_minima": _numero(t.get("gravidade_minima", 3), "telegram, gravidade_minima", 0, 5, True),
                      "resumo_velocidade": resumo},
         "roteador": roteador, "aparelhos": _aparelhos(d.get("aparelhos"), links, roteador), "proxmox": _proxmox(d.get("proxmox")), "nobreak": _nobreak(d.get("nobreak")),
-        "home_assistant": _home_assistant(d.get("home_assistant")),
+        "home_assistant": casa, "adguard": _adguard(d.get("adguard")), "sinais": _sinais(d.get("sinais"), links, casa), "clima": _clima(d.get("clima")),
     }
 
 
@@ -446,18 +550,33 @@ SEM_LEITURA = "Ping sem leitura: o nome do destino pode ter deixado de existir"
 
 
 # Módulos: o próprio servidor do Zabbix conversa com os aparelhos da rede local.
-GRUPO_REDE = GRUPO + "/Rede local"
+GRUPO_REDE, GRUPO_SINAIS = GRUPO + "/Rede local", GRUPO + "/Sinais"
 MODELO_ROTEADOR, MODELO_APARELHO, MODELO_PROXMOX, MODELO_NOBREAK, MODELO_CASA = "NOC - Roteador", "NOC - Aparelho da rede", "NOC - Proxmox", "NOC - Nobreak", "NOC - Home Assistant"
 HOST_ROTEADOR, HOST_PROXMOX, HOST_NOBREAK, HOST_CASA = "noc-roteador", "noc-proxmox", "noc-nobreak", "noc-home-assistant"
 NOME_CASA = "Home Assistant"
 APARELHO_FORA = "Aparelho não responde ao ping"
 R_CPU, R_MEMORIA, R_LIGADO, R_CONEXOES, R_CONEXOES_MAX = "noc.roteador.cpu", "noc.roteador.memoria", "noc.roteador.ligado", "noc.roteador.conexoes", "noc.roteador.conexoes_max"
 P_TUDO, P_CPU, P_MEMORIA, P_DISCO, P_FORA = "noc.proxmox.tudo", "noc.proxmox.cpu", "noc.proxmox.memoria", "noc.proxmox.disco", "noc.proxmox.nos_fora"
+MODELO_ADGUARD, MODELO_CLIMA = "NOC - AdGuard Home", "NOC - Clima"
+MODELO_SINAL = {"fibra": "NOC - Sinal de fibra", "cabo": "NOC - Sinal de cabo", "movel": "NOC - Sinal de celular", "satelite": "NOC - Sinal da antena"}
+HOST_ADGUARD, HOST_CLIMA = "noc-adguard", "noc-clima"
+A_CONTAS, A_CONSULTAS, A_BLOQUEADAS, A_TEMPO, A_PROTECAO = "noc.adguard.contas", "noc.adguard.consultas", "noc.adguard.bloqueadas", "noc.adguard.tempo", "noc.adguard.protecao"
+T_TUDO, T_TEMPERATURA, T_CHUVA = "noc.clima.tudo", "noc.clima.temperatura", "noc.clima.chuva"
+SITUACAO = "noc.sinal.situacao"                # "ok" ou o motivo de não ter lido
+CONECTADA, SEM_AVISO = "Conectada", "nenhum"
 NUT = {"estado": "ups.status", "bateria": "battery.charge", "autonomia": "battery.runtime", "carga": "ups.load", "entrada": "input.voltage", "saida": "output.voltage", "potencia": "ups.realpower"}
 
 
 def host_do_aparelho(a):
     return "noc-aparelho-" + a["id"]
+
+
+def host_do_sinal(s):
+    return "noc-sinal-" + s["link"]
+
+
+def medida(nome):
+    return "noc.sinal." + nome
 
 
 def porta(p, medida):
@@ -474,7 +593,12 @@ def sensor(s):
 
 
 def usa_rede_local(cfg):
-    return any(cfg[m] for m in MODULOS)
+    """O servidor do Zabbix precisa sair da rede interna?"""
+    return any(cfg[m] for m in MODULOS if m != "sinais")
+
+
+def mostra_rede(cfg):
+    return any(cfg[m] for m in DA_REDE)
 
 
 def referencia(endereco, chave_base="icmppingloss"):

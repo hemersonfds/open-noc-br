@@ -1,4 +1,4 @@
-# Módulos opcionais: roteador, rede local, servidores e energia
+# Módulos opcionais
 
 Tudo aqui nasce desligado. Um módulo só existe depois que você escreve o bloco dele no `noc.yaml`: antes disso não há nada dele no Zabbix nem na tela. Use só os que servem para você.
 
@@ -11,6 +11,9 @@ Tudo aqui nasce desligado. Um módulo só existe depois que você escreve o bloc
 | `proxmox` | servidores, máquinas e armazenamento | Proxmox VE |
 | `nobreak` | bateria, autonomia, carga e falta de energia | um nobreak ligado ao [NUT](https://networkupstools.org/) |
 | `home_assistant` | os sensores que você escolher | Home Assistant |
+| `adguard` | consultas, bloqueios e se a proteção está ligada | AdGuard Home |
+| `clima` | o tempo agora e nas próximas 24 horas | nada; é um serviço de fora |
+| [`sinais`](sinais.md) | o sinal da fibra, do cabo, do 4G/5G ou da Starlink | um dos aparelhos da lista |
 
 Depois de mudar o `noc.yaml`, os mesmos dois passos de sempre:
 
@@ -130,6 +133,29 @@ Esse token vale pelo usuário inteiro: quem o tiver pode mexer na casa. O Home A
 
 Só sensores de número. Quando o sensor diz `unavailable`, o painel mostra "sem leitura", e não zero.
 
+## AdGuard Home
+
+```yaml
+adguard: {endereco: http://192.0.2.10:3000}
+```
+
+O endereço é o da tela dele. No `.env`, o usuário e a senha dessa tela: `ADGUARD_USUARIO=` e `ADGUARD_SENHA=`. O AdGuard não tem um usuário que só leia: quem tiver essa senha manda nele.
+
+A resposta dele traz também os sites mais procurados e os aparelhos que mais procuram. O NOC joga isso fora antes de guardar: ficam só os totais. As consultas e os bloqueios são do período que o AdGuard guarda, 24 horas de fábrica.
+
+## Clima
+
+```yaml
+clima: {cidade: sao-paulo}
+```
+
+`cidade` é um nome de `noc/lugares.json`. Se a sua não estiver lá, escreva `{nome: Minha cidade, lat: -23.55, lon: -46.63}`. O NOC corta a posição em duas casas, cerca de 1 km.
+
+- **Sai da sua rede:** a cada 15 minutos o Zabbix pergunta ao [Open-Meteo](https://open-meteo.com) o tempo nessa posição. Ele fica sabendo a posição e o seu endereço de internet.
+- **O nome da cidade aparece no painel.** Pense nisso antes de abri-lo para alguém.
+- **Só para uso não comercial.** É a regra do serviço gratuito deles. Em empresa, não ligue este bloco.
+- Os dados são deles, sob a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Mantenha o crédito que aparece no quadro.
+
 ## Quando vira alerta
 
 | Alerta | Regra | Gravidade |
@@ -148,12 +174,16 @@ Só sensores de número. Quando o sensor diz `unavailable`, o painel mostra "sem
 | Bateria do nobreak no fim | o nobreak avisou | Desastre |
 | O nobreak pede bateria nova | o nobreak avisou | Atenção |
 | Nobreak sem leitura | 10 min | Média |
+| AdGuard sem resposta | 10 min sem leitura | Média |
+| Proteção do AdGuard desligada | 15 min seguidos | Atenção |
+
+Os alertas de sinal estão em [sinais.md](sinais.md#as-cores-e-os-alertas). O clima não gera alerta.
 
 Os sensores do Home Assistant não geram alerta: crie os seus lá mesmo.
 
 ## O que muda na segurança
 
-Com qualquer módulo ligado, o servidor do Zabbix deixa de ficar preso na rede interna do Docker: ele precisa alcançar os seus aparelhos. Ele continua sem abrir porta nenhuma para fora.
+Com qualquer módulo desta página ligado, o servidor do Zabbix deixa de ficar preso na rede interna do Docker: ele precisa alcançar os seus aparelhos. Ele continua sem abrir porta nenhuma para fora. O módulo `sinais` não precisa disso: quem lê os modems é outro contêiner.
 
 Os segredos ficam no `.env` e, dentro do Zabbix, em macros secretas, que a tela não mostra. O SNMP versão 2c passa pela rede sem criptografia; por isso a regra é só leitura e só na rede de dentro.
 

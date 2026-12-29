@@ -28,6 +28,7 @@ Este repositório só aponta para eles; nenhum código deles foi copiado para c�
 | [Speedtest CLI](https://www.speedtest.net/apps/cli), da Ookla | 1.3.0 | proprietária; só depois do seu aceite |
 | [librespeed-cli](https://github.com/librespeed/speedtest-cli), se você o escolher | 1.0.15 | LGPL-3.0 |
 | [mtr](https://github.com/traviscross/mtr) | a do Alpine 3.25 | GPL-2.0 |
+| [OpenSSH](https://www.openssh.com), só no contêiner que lê sinais | a do Alpine 3.25 | BSD e outras parecidas |
 | [Alpine Linux](https://alpinelinux.org) | 3.25 | várias, por pacote |
 
 Quem publicar as imagens prontas (`open-noc-br-nucleo`, `open-noc-br-coletor-...`) passa a redistribuir esses programas e assume as obrigações das licenças deles. Aqui cada um constrói a sua. A `open-noc-br-coletor-ookla` não pode ser publicada.
@@ -35,6 +36,10 @@ Quem publicar as imagens prontas (`open-noc-br-nucleo`, `open-noc-br-coletor-...
 ## Speedtest da Ookla
 
 É proprietário e **não** está neste repositório. O computador de quem instala baixa o programa do site da Ookla, e só depois que a pessoa aceita os termos no `noc.yaml`. O uso permitido é pessoal e não comercial: [docs/velocidade.md](docs/velocidade.md). "Speedtest" e "Ookla" são marcas da Ookla, que não tem vínculo com este projeto.
+
+## Dados do tempo
+
+O módulo `clima`, desligado de fábrica, usa a API gratuita do [Open-Meteo](https://open-meteo.com): só para uso não comercial, com dados sob a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O crédito aparece no quadro. Nada dele está neste repositório.
 
 ## Nomes e marcas
 
@@ -44,8 +49,10 @@ Os nomes de serviços e empresas nos destinos de exemplo só identificam o que �
 
 O bloco de ping por lugar no mapa foi inspirado no [noc-cafesc.com.br](https://noc-cafesc.com.br); nenhum código veio de lá.
 
-## Se você tem um modem 5G TP-Link NX620v
+## De onde vem a leitura dos sinais
 
-O crédito é do [nx620v-suite](https://github.com/londresarthur/nx620v-suite), de londresarthur, também com licença GPL-3.0. É ele que sabe conversar com esse aparelho: sinal, bandas em uso, agregação de portadoras.
+- **TP-Link NX620v:** `noc/nx620v.py` é adaptado do [nx620v-suite](https://github.com/londresarthur/nx620v-suite), de londresarthur, também GPL-3.0. O cabeçalho do arquivo diz o que veio de lá e o que mudou.
+- **Starlink:** o programa é nosso. Os números dos campos são os que a própria antena publica, conferidos no [go-starlink](https://github.com/b0ch3nski/go-starlink).
+- **Sagemcom F@ST 3896:** o programa é nosso. O formato da resposta foi conferido no [modem-stats](https://github.com/msh100/modem-stats).
 
-Esta versão não lê sinal de modem e não contém código dele. Para ver o sinal, use o projeto dele ao lado deste.
+Nenhum código dos dois últimos foi copiado para cá.
