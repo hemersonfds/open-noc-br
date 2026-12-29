@@ -28,6 +28,10 @@ A trava ajuda, não garante: ela não lê o texto de uma foto de tela, nem adivi
 
 O GitHub roda a mesma trava a cada envio, também sobre o histórico. Mas ali já é tarde: o que chegou lá foi publicado, e a senha que vazou tem de ser trocada.
 
+## Conte o que mudou
+
+Mudança que quem usa vai notar entra no [CHANGELOG.md](../CHANGELOG.md), no alto, com o que fazer ao atualizar.
+
 ## Testes
 
 ```

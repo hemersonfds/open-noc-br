@@ -70,6 +70,7 @@ Tudo isso, inclusive os destinos, muda no `noc.yaml`.
 - [Teste de velocidade: opções e limites](docs/velocidade.md)
 - [Segurança: o que fica aberto e o que não pode ficar](docs/seguranca.md)
 - [Cópia de segurança e atualização](docs/copias-e-atualizacao.md)
+- [O que mudou em cada versão](CHANGELOG.md)
 - [Quando algo não funciona](docs/problemas.md)
 - [Contribuir, e a trava contra dados pessoais](docs/contribuir.md)
 

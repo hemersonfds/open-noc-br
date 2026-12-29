@@ -48,7 +48,7 @@ Quando o painel voltar, faça uma cópia nova com a linha lá de cima. O banco q
 ## Atualizar
 
 1. Faça uma cópia agora, com a linha acima.
-2. Baixe a versão nova do projeto.
+2. Baixe a versão nova do projeto e leia, em [o que mudou](../CHANGELOG.md), as partes "Ao atualizar" desde a sua.
 3. `docker compose run --rm --build preparar`
 4. `docker compose up -d --build`
 
