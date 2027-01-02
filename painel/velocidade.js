@@ -103,7 +103,7 @@
     const cada = (V.CFG.velocidade || {}).cada_min;
     const parts = [view === "hour"
       ? "Cada ponto é a mediana dos testes daquela hora do dia nos últimos " + RANGE_TEXT[hours] + ", para ver em que horas o link rende menos. Um dia só não basta para uma mediana, por isso esta visão começa em 7 dias."
-      : "Cada ponto é um teste de velocidade" + (cada ? ", um a cada " + (cada % 60 ? cada + " min" : cada === 60 ? "hora" : cada / 60 + " horas") + " em cada link" : "") + ". Onde faltaram mais de três testes seguidos a linha quebra, em vez de ligar dois pontos distantes.",
+      : "Cada ponto é um teste de velocidade" + (cada ? ", um a cada " + (cada % 60 ? cada + " min" : cada === 60 ? "hora" : cada / 60 + " horas") + (V.UM ? "" : " em cada link") : "") + ". Onde faltaram mais de três testes seguidos a linha quebra, em vez de ligar dois pontos distantes.",
     "A tabela resume o período inteiro. A mediana pesa menos um teste isolado ruim do que a média."];
     if (m.links.some(l => l.contract && !l.judged)) parts.push("Sem a porcentagem do contratado: link com avaliar_velocidade: false no noc.yaml, ou teste feito contra um servidor a mais de 40 ms, que mede a distância e não o link.");
     if (info.error) parts.unshift("Não consegui atualizar agora (" + info.error + "); vale o que chegou antes.");
@@ -171,7 +171,7 @@
     const axisText = { color: p.text, fontSize: 11 };
     chart.setOption({
       backgroundColor: "transparent", animation: false,
-      legend: { top: 0, left: 0, width: "80%", type: "scroll", selected: legendSel, textStyle: { color: p.text, fontSize: 12 } },
+      legend: { show: !V.UM, top: 0, left: 0, width: "80%", type: "scroll", selected: legendSel, textStyle: { color: p.text, fontSize: 12 } },
       tooltip: Object.assign(kit.tooltipBase(), { trigger: "axis", confine: true, extraCssText: "border-radius:10px;max-width:min(22rem,92vw);white-space:normal", formatter: params => {
         const list = (params || []).filter(i => i && m.links[i.seriesIndex]);
         if (!list.length) return "";

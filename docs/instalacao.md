@@ -6,7 +6,7 @@
 - **Memória:** com 2 links, os contêineres usaram cerca de 500 MB; cada link soma uns 65 MB. Reserve 2 GB.
 - **Disco:** 20 GB dão folga. SSD ajuda bastante na primeira subida.
 - **Processador** x86 ou ARM de 64 bits. Em ARM, o programa e os testes automáticos rodaram por emulação; numa placa de verdade ainda não.
-- **Um roteador ou firewall que consiga mandar cada endereço por um link** (OPNsense, pfSense, MikroTik, OpenWrt, Linux). Roteador de operadora em geral não faz isso.
+- **Com mais de um link, um roteador ou firewall que consiga mandar cada endereço por um deles** (OPNsense, pfSense, MikroTik, OpenWrt, Linux). Roteador de operadora em geral não faz isso.
 
 ## Passo a passo
 
@@ -18,7 +18,7 @@
    docker compose run --rm --build preparar
    ```
 
-3. Edite o `noc.yaml`. O mínimo: `origem` (sua cidade, ou a mais perto entre as de `noc/lugares.json`) e a lista `links`. O `id` do link é para sempre: é ele que liga o histórico ao link. Nome e cor podem mudar.
+3. Edite o `noc.yaml`. O mínimo: `origem` (sua cidade, ou a mais perto entre as de `noc/lugares.json`) e a lista `links`. O `id` do link é para sempre: é ele que liga o histórico ao link. Nome e cor podem mudar. Tem um link só? Apague o bloco do segundo: o painel tira as comparações entre links e mostra o histórico do seu.
 
    O teste de velocidade nasce desligado. Para ligar, leia [velocidade.md](velocidade.md): são dois minutos e uma decisão sua.
 
@@ -55,6 +55,8 @@ ssh -L 8080:localhost:8080 -L 8081:localhost:8081 usuario@servidor
 ## Mudar depois
 
 Edite o `noc.yaml` e repita os passos 5 e 6. Pode repetir quantas vezes quiser: só muda o que está diferente.
+
+Reiniciar os contêineres (`docker compose restart`) não substitui esses passos. Enquanto a mudança não for aplicada, o painel mostra um aviso no alto com os dois comandos.
 
 Link ou destino que sai do arquivo é **desativado** no Zabbix, não apagado. O histórico fica, e volta a valer se você puser o mesmo `id` de volta. Para apagar de vez, use a tela do Zabbix.
 

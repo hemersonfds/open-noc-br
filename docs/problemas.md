@@ -45,6 +45,15 @@ No Docker Desktop é assim mesmo: ele esconde o caminho, e o coletor prefere nã
 **A velocidade não aparece**
 Ela nasce desligada até você decidir sobre os termos da Ookla. Veja [velocidade.md](velocidade.md).
 
+Se você já mudou `aceito_os_termos_da_ookla` para `true` e só reiniciou os contêineres, ainda falta aplicar. O programa do teste é instalado quando a imagem do coletor é construída, e reiniciar não reconstrói:
+
+```
+docker compose run --rm preparar
+docker compose up -d --build
+```
+
+O primeiro teste começa cerca de um minuto e meio depois. Se ainda assim não vier, veja `docker compose logs coletor-ID`.
+
 **A velocidade está muito abaixo do que o navegador mostra**
 Com LibreSpeed, o servidor do teste está longe. Com a Ookla, veja se a placa de rede ou o processador do servidor dão conta do link.
 

@@ -1,5 +1,6 @@
 """Testes do programa, sem Docker e sem rede: python -m unittest discover -s testes -p "testa_*.py" """
 import json
+import os
 import re
 import socket
 import struct
@@ -282,6 +283,75 @@ class Copia(unittest.TestCase):
     def test_sem_espaco(self):
         with tempfile.TemporaryDirectory() as t, mock.patch.object(copia.shutil, "disk_usage", return_value=mock.Mock(free=10 << 20)), self.assertRaises(copia.ErroCopia):
             copia.espaco(Path(t))
+
+
+class UmLink(unittest.TestCase):
+    """Uma configuração com um link só, tirada da demonstração."""
+    def cfg(self):
+        c = yaml.safe_load((RAIZ / "demo/noc.yaml").read_text(encoding="utf-8"))
+        um = c["links"][0]["id"]
+        c["links"] = c["links"][:1]
+        for m in ("sinais", *C.DA_REDE):
+            c.pop(m, None)
+        return um, C.validar(c)
+
+    def test_leitura_e_textos(self):
+        um, cfg = self.cfg()
+        L = Leitor(cfg, ZabbixDemo(cfg))
+        self.assertEqual([um], [l["id"] for l in L.links()["links"]])
+        t = resumo.texto(cfg, L.links(), L.velocidade(), datetime(2026, 1, 15, 20, 0))
+        self.assertIn(" - velocidade do link\n", t)
+        b = bot.Bot(cfg, None, None, None, fila=object())
+        self.assertEqual("ping de um endereço", b.comandos["ping"])
+        self.assertNotIn("link", b.comandos["rota"])
+
+    def test_atencao_nao_culpa_o_destino(self):
+        """Sem outro link para comparar, o painel não pode afirmar de quem é o problema."""
+        t = (RAIZ / "painel/index.html").read_text(encoding="utf-8")
+        self.assertGreater(len(re.findall(r'data-um="[^"]+"', t)), 12)
+        for frase in re.findall(r'data-um="([^"]+)"', t):
+            self.assertNotRegex(frase, r"cada link|os links|outro link", frase)
+
+
+    def test_ping_que_nao_voltou_nao_baixa_a_media(self):
+        pontos = [(i * 60, 0.0 if i % 10 < 4 else 0.010) for i in range(2000)]
+        r = [v for _, v in contas.reduzir(pontos, 100, contas.media_das_respostas)]
+        self.assertEqual([0.010], sorted({round(v, 6) for v in r}))
+        self.assertEqual(0, contas.media_das_respostas([0.0, 0.0]))
+
+
+class FaltaAplicar(unittest.TestCase):
+    """Mudou o noc.yaml e só reiniciou: o painel tem de avisar. Foi o que deixou um usuário sem teste de velocidade."""
+    def setUp(self):
+        self.antes = {k: os.environ.get(k) for k in ("NOC_VERSAO", "NOC_CONFIG")}
+        self.pasta = tempfile.TemporaryDirectory()
+        self.arq = Path(self.pasta.name, "noc.yaml")
+        self.arq.write_bytes((RAIZ / "testes/dois-links.yaml").read_bytes())
+        os.environ.update(NOC_CONFIG=str(self.arq), NOC_VERSAO=C.resumo_do_arquivo(self.arq))
+
+    def tearDown(self):
+        for k, v in self.antes.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
+        self.pasta.cleanup()
+
+    def avisos(self):
+        cfg = C.ler()
+        return [x for x in Leitor(cfg, ZabbixDemo(cfg)).saude()["checks"] if x["id"] == "config"]
+
+    def test_avisa_so_quando_falta(self):
+        self.assertEqual([], self.avisos())
+        self.arq.write_bytes(self.arq.read_bytes() + b"# mudou\n")
+        a = self.avisos()
+        self.assertEqual(["warn"], [x["state"] for x in a])
+        for comando in ("docker compose run --rm preparar", "docker compose up -d --build"):
+            self.assertIn(comando, a[0]["detail"])
+        os.environ["NOC_VERSAO"] = C.resumo_do_arquivo(self.arq)      # o que o preparar faz
+        self.assertEqual([], self.avisos())
+        os.environ["NOC_VERSAO"] = ""                                  # demonstração: não há o que comparar
+        self.arq.write_bytes(self.arq.read_bytes() + b"# de novo\n")
+        self.assertEqual([], self.avisos())
 
 
 class Resumo(unittest.TestCase):

@@ -1,5 +1,7 @@
 # Fazer cada medidor sair só pelo link dele
 
+**Tem um link só?** Pule esta página e deixe `saida: {tipo: comum}`: não há outro caminho por onde o medidor possa sair.
+
 Sem isto, todos os medidores usam a mesma internet e o painel mostra o mesmo link várias vezes. São duas metades: dar a cada medidor um endereço próprio na sua rede, e mandar o roteador levar cada endereço por um link **e por nenhum outro**.
 
 ## 1. Um endereço para cada medidor

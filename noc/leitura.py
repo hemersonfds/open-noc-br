@@ -184,7 +184,7 @@ class Leitor:
 
         def serie(i, campo):
             if campo == "rtt":
-                return [{"clock": c, "value": round(v * 1000, 2)} for c, v in contas.reduzir(h[(i, campo)], 1000)]
+                return [{"clock": c, "value": round(v * 1000, 2)} for c, v in contas.reduzir(h[(i, campo)], 1000, contas.media_das_respostas)]
             return [{"clock": c, "value": v} for c, v in contas.reduzir(h[(i, campo)], 1000, max)]
         return {"hours": horas, "links": [{"id": l["id"], "label": l["nome"], "rtt": serie(l["id"], "rtt"), "loss": serie(l["id"], "loss")} for l in self.cfg["links"]]}
 
@@ -388,6 +388,8 @@ class Leitor:
         except Exception:  # noqa: BLE001
             diz("zabbix", "Zabbix", "error", "O Zabbix não respondeu a esta consulta.")
             return {"generated_at": agora, "snapshot_state": "fresh", "checks": checks}
+        if C.falta_aplicar():
+            diz("config", "Configuração", "warn", "O noc.yaml mudou e a mudança ainda não vale por inteiro; reiniciar os contêineres não basta. Rode docker compose run --rm preparar e depois docker compose up -d --build.")
         if self.cfg["medicao"]["falta_aceite"]:
             diz("velocidade", "Teste de velocidade", "unknown", "Desligado: falta decidir sobre os termos da Ookla no noc.yaml. Veja docs/velocidade.md.")
         if self.cfg["copia"]["ligada"]:

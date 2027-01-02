@@ -245,6 +245,8 @@ def main():
         cfg = C.ler()
     except C.ErroConfig as e:
         sys.exit("Configuração: %s" % e)
+    if C.falta_aplicar():
+        print("aviso: o noc.yaml mudou depois do último preparar; reiniciar não basta. Rode docker compose run --rm preparar e depois docker compose up -d --build", flush=True)
     link = next((l for l in cfg["links"] if l["id"] == o.link), None)
     if not link:
         sys.exit("o link %r não está no noc.yaml" % o.link)

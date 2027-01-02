@@ -795,6 +795,7 @@ body.tv .svc { cursor: default; pointer-events: none; }
 .logo.inicial { width: 2.1rem; border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--panel)); color: var(--text); font-weight: 800; font-size: .95rem; line-height: 1; padding: 0; }
 .demo-aviso { margin: .8rem auto 0; padding: .55rem 1rem; max-width: 92rem; width: calc(100% - 2rem); border: 1px dashed var(--amber); border-radius: .7rem; background: color-mix(in srgb, var(--amber) 12%, var(--panel)); color: var(--text); font-size: .85rem; }
 body.tv .demo-aviso { margin-top: .4rem; }
+.demo-aviso code { display: inline-block; white-space: nowrap; }
 
 /* ------------------------------------------------------------------ primeiro byte e rotas */
 #webPanel, #routesPanel { margin-top: 1rem; }

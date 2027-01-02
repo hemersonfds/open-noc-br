@@ -143,6 +143,48 @@
     "Comparação do ping dos destinos entre os links": "Destination ping comparison across links",
     "COMPARATIVO": "COMPARISON",
     "Um link contra o outro": "One link against another",
+    "O noc.yaml mudou e ainda não vale por inteiro": "noc.yaml changed and is not fully in effect yet",
+    "Reiniciar os contêineres não basta": "Restarting the containers is not enough",
+    "Rode, nesta ordem": "Run, in this order",
+    "O noc.yaml mudou e a mudança ainda não vale por inteiro; reiniciar os contêineres não basta": "noc.yaml changed and the change is not fully in effect yet; restarting the containers is not enough",
+    "Rode docker compose run --rm preparar e depois docker compose up -d --build": "Run docker compose run --rm preparar and then docker compose up -d --build",
+    "Configuração": "Configuration",
+    "Como está o link, a velocidade em relação ao contratado e quanto tempo ficou no ar": "How the link is doing, its speed against the contracted plan and how long it stayed up",
+    "Toque nele para ver o diagnóstico": "Tap it to see the diagnosis",
+    "HISTÓRICO": "HISTORY",
+    "Resposta e perda do link": "Link response and loss",
+    "Sinal da conexão": "Connection signal",
+    "Quanto está passando no link": "How much is going through the link",
+    "Velocidade ao longo do tempo": "Speed over time",
+    "Uma página pequena do Google": "A small Google page",
+    "Por onde o link passa": "Where the link goes through",
+    "DO LINK PARA FORA": "FROM THE LINK OUTWARD",
+    "O link testa cada destino com ping": "The link pings each destination",
+    "Aqui estão os que ficaram sem resposta ou com ping alto, quando começou e quando voltaram ao normal": "Here are the ones that stopped responding or had high ping, when it started and when they got back to normal",
+    "Como estão os serviços": "How the services are doing",
+    "Testar um endereço": "Test an address",
+    "Todos os destinos": "All destinations",
+    "Um destino de cada vez": "One destination at a time",
+    "A linha é a resposta típica de cada {0} min; a faixa mostra o quanto ela variou": "The line is the typical response of every {0} min; the band shows how much it varied",
+    "A linha é a resposta típica de cada hora; a faixa mostra o quanto ela variou": "The line is the typical response of every hour; the band shows how much it varied",
+    "Em vermelho, quando o link caiu ou perdeu metade dos pacotes": "In red, when the link was down or lost half of the packets",
+    "Um percentual é perda de pacotes": "A percentage is packet loss",
+    "Toque num serviço para ver o histórico dele": "Tap a service to see its history",
+    "Serviço que o Zabbix não devolve aparece como sem leitura, nunca como normal": "A service Zabbix does not return shows as no reading, never as normal",
+    "Cada quadrado é um destino": "Each square is a destination",
+    "Pedindo o teste...": "Asking for the test...",
+    "Respondeu": "Responded",
+    "O link de internet está fora do ar": "The internet link is down",
+    "Ainda sem leitura do link": "No reading from the link yet",
+    "O desempenho dele está abaixo do normal": "Its performance is below normal",
+    "Escolha uma cidade na lista ou no mapa para ver por onde o link passa até ela": "Choose a city in the list or on the map to see where the link goes to reach it",
+    "Ver de novo": "Watch again",
+    "Tempo até cada destino": "Time to each destination",
+    "Do mais perto ao mais longe": "From nearest to farthest",
+    "Ping de agora de cada destino do país, em ms": "Current ping of each destination in the country, in ms",
+    "Mapa do país com o tempo até cada cidade": "Map of the country with the time to each city",
+    "Auditoria do link": "Link audit",
+    "Velocidade, resposta, variação, perda e tempo no ar do link, comparados com metas fixas de qualidade para banda larga": "Speed, response, variation, loss and uptime of the link, compared with fixed quality targets for broadband",
     "Um link contra o outro, todos os destinos": "One link against another, all destinations",
     "ONDE FICAM OS DESTINOS": "WHERE THE DESTINATIONS ARE",
     "Zoom inicial": "Initial zoom",
@@ -827,6 +869,9 @@
     "Um dia só não basta para uma mediana, por isso esta visão começa em {0} dias": "A single day is not enough for a median, so this view starts at {0} days",
     "A visão por hora do dia precisa de pelo menos {0} dias de testes": "The view by hour of the day needs at least {0} days of tests",
     "Cada ponto é um teste de velocidade": "Each point is a speed test",
+    "Cada ponto é um teste de velocidade, um a cada hora": "Each point is a speed test, one every hour",
+    "Cada ponto é um teste de velocidade, um a cada {0} min": "Each point is a speed test, one every {0} min",
+    "Cada ponto é um teste de velocidade, um a cada {0} horas": "Each point is a speed test, one every {0} hours",
     "Onde faltaram mais de três testes seguidos a linha quebra, em vez de ligar dois pontos distantes": "Where more than three tests in a row are missing the line breaks instead of joining two distant points",
     "Sem a porcentagem do contratado: link com avaliar_velocidade: false no noc.yaml, ou teste feito contra um servidor a mais de {0} ms, que mede a distância e não o link": "No percentage of the contract: link with avaliar_velocidade: false in noc.yaml, or a test against a server more than {0} ms away, which measures the distance and not the link",
     "Sem testes neste período": "No tests in this period",
@@ -1324,6 +1369,9 @@
   cap(/^Por (.+) está normal(?: \((.+)\))?$/, function (m, l, v) { return "Via " + l + " it is normal" + (v ? " (" + v + ")" : ""); });
   cap(/^; (.+)$/, function (m, a) { return "; " + I.t(a); });
   cap(/^Destinos de (.+)$/, function (m, a) { return "Destinations of " + a; });
+  cap(/^Ver o histórico de (.+)$/, function (m, a) { return "See the history of " + a; });
+  cap(/^do link (.+)$/, function (m, a) { return "of link " + a; });
+  cap(/^(.+) (sem ping|com ping alto|com perda de pacotes)$/, function (m, a, w) { return a + ": " + ATTN[w]; });
   cap(/^Comparar (.+) nos links$/, function (m, a) { return "Compare " + a + " across the links"; });
   cap(/^Ocultos da grade: (.+?)\. (Sem ping .+)$/, function (m, a, b) { return "Hidden from the grid: " + sumidos(a) + ". " + I.t(b); });
   cap(/^Ocultos da grade: (.+)$/, function (m, a) { return "Hidden from the grid: " + sumidos(a); });
@@ -1368,7 +1416,7 @@
   cap(/^Fora do normal: (.+)$/, function (m, a) { return "Abnormal: " + I.t(a); });
   cap(/^parou às (.+)$/, function (m, a) { return "stopped at " + data(a); });
   /* mapa dos caminhos */
-  cap(/^Mais comum: (.+)$/, function (m, a) { return "Most common: " + a.split("; ").map(function (x) { var q = x.match(/^(.+?) (?:por (.+)|direto)$/); return q ? lista(q[1]) + (q[2] ? " via " + I.t(q[2]) : " direct") : x; }).join("; "); });
+  cap(/^Mais comum: (.+)$/, function (m, a) { return "Most common: " + a.split("; ").map(function (x) { if (x === "direto") return "direct"; if (x.indexOf("por ") === 0) return "via " + I.t(x.slice(4)); var q = x.match(/^(.+?) (?:por (.+)|direto)$/); return q ? lista(q[1]) + (q[2] ? " via " + I.t(q[2]) : " direct") : x; }).join("; "); });
   cap(/^Caminhos medidos em (\d\d)\/(\d\d)(?: \((.+)\))?$/, function (m, d, s, r) { return "Paths measured on " + s + "/" + d + (r ? " (" + data(r.replace(/ em (?=\d\d\/)/g, " on ")) + ")" : ""); });
   cap(/^Até (.+)$/, function (m, a) { return "To " + I.t(a); });
   cap(/^([^›]+ › .+?)(?: \(medido em (\d\d)\/(\d\d)\))?$/, function (m, a, d, s) { return a.split(" › ").map(function (x) { return x === "caminho sem nome" ? "unnamed path" : /\(deduzido\)$/.test(x) ? I.t(x.replace(/ \(deduzido\)$/, "")) + " (inferred)" : I.t(x); }).join(" › ") + (d ? " (measured on " + s + "/" + d + ")" : ""); });

@@ -23,6 +23,8 @@ O programa é proprietário, por isso não vem junto e o teste nasce **desligado
    docker compose up -d --build
    ```
 
+   Os dois são necessários. `docker compose restart` não instala o programa, e o teste não sai.
+
 Na construção, o seu computador baixa o programa do site da Ookla e só o aceita se for exatamente o arquivo conferido por nós (versão 1.3.0, x86 e ARM de 64 bits). O primeiro teste sai cerca de um minuto e meio depois de o coletor subir.
 
 A imagem `open-noc-br-coletor-ookla` fica no seu computador. **Não a publique:** ela contém o programa da Ookla.

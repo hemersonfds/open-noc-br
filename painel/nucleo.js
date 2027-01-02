@@ -364,10 +364,11 @@
     const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
     const out = [];
     if (known.links && links.total) {
-      if (links.offline) out.push(links.offline + " dos " + links.total + (links.offline === 1 ? " links de internet está fora do ar." : " links de internet estão fora do ar."));
-      else if (links.unknown) out.push(links.unknown === links.total ? "Ainda sem leitura dos links." : links.unknown + " de " + links.total + " links sem leitura.");
+      if (links.offline && links.total === 1) out.push("O link de internet está fora do ar.");
+      else if (links.offline) out.push(links.offline + " dos " + links.total + (links.offline === 1 ? " links de internet está fora do ar." : " links de internet estão fora do ar."));
+      else if (links.unknown) out.push(links.total === 1 ? "Ainda sem leitura do link." : links.unknown === links.total ? "Ainda sem leitura dos links." : links.unknown + " de " + links.total + " links sem leitura.");
       else out.push(links.total === 1 ? "O link de internet está no ar." : "Os " + links.total + " links de internet estão no ar.");
-      if (links.degraded) out.push(plural(links.degraded, "link está", "links estão") + " com desempenho abaixo do normal.");
+      if (links.degraded) out.push(links.total === 1 ? "O desempenho dele está abaixo do normal." : plural(links.degraded, "link está", "links estão") + " com desempenho abaixo do normal.");
     }
     if (known.overview) {
       const hosts = num(input.hostsTotal), down = num(input.hostsUnavailable);
@@ -481,6 +482,27 @@
   }
 
   /* ---------------------------------------------------------------- historico dos links */
+  /** Serie em faixas de `passo` segundos: a mediana, o menor e o maior de cada uma. Faixa com metade ou mais das leituras sem valor fica vazia. */
+  function resumirSerie(pontos, passo) {
+    const por = new Map();
+    for (const p of arr(pontos)) {
+      const k = Math.floor(num(p.clock) / passo), v = p.value === null || p.value === undefined ? null : num(p.value, null);
+      if (!por.has(k)) por.set(k, { bons: [], todos: 0 });
+      const f = por.get(k);
+      f.todos++;
+      if (v !== null) f.bons.push(v);
+    }
+    const saida = [];
+    let antes = null;
+    for (const k of [...por.keys()].sort((a, b) => a - b)) {
+      if (antes !== null && k > antes + 1) saida.push({ clock: (antes + 1.5) * passo, mediana: null, menor: null, maior: null });   /* buraco: a linha quebra */
+      const f = por.get(k), ok = f.bons.length * 2 > f.todos;
+      saida.push({ clock: (k + .5) * passo, mediana: ok ? median(f.bons) : null, menor: ok ? Math.min(...f.bons) : null, maior: ok ? Math.max(...f.bons) : null });
+      antes = k;
+    }
+    return saida;
+  }
+
   /** Intervalos com perda alta ou sem leitura de RTT. Pontos proximos (<= gapMs) viram um intervalo so. */
   function findOutages(link, opts) {
     const options = Object.assign({ lossThreshold: 50, gapMs: 6 * 60 * 1000 }, opts);
@@ -852,6 +874,7 @@
      Muitos destinos ruins pelo mesmo link (5 ou mais e pelo menos 1/4 dos destinos dele) viram um ponto do link; os demais sao agrupados por destino
      e comparados com os outros links: ruim em todos os links que tem leitura = problema do destino; normal em algum = problema do caminho pelo link ruim. */
   const ATTN_MIN_S = 600, ATTN_LINK_MIN = 5, ATTN_LINK_SHARE = 0.25;
+  const UM_LINK = arr(CFG.links).length === 1;
   const ATTN_WORD = { down: "sem ping", slow: "com ping alto", loss: "com perda de pacotes" };
 
   function attentionPoints(ov, opts) {
@@ -911,8 +934,8 @@
     /* ping alto e o ping tipico de 5 min, nao a ultima leitura (que pode ja ter baixado): o numero mostrado e o pico do episodio */
     const value = !one ? "" : one.state === "slow" && one.peakMs !== null && one.peakMs !== undefined ? " (chegou a " + ms(one.peakMs) + (one.base !== null && one.base !== undefined ? "; o normal é " + ms(one.base) : "") + ")"
       : one.state === "loss" && one.loss !== null && one.loss !== undefined ? " (" + Math.round(num(one.loss)) + "% de perda)" : "";
-    const alt = p.alt ? " Por " + name(p.alt.linkId, p.alt.linkLabel) + " está normal" + (p.alt.ms !== null ? " (" + ms(p.alt.ms) + ")" : "") + "." : " Nenhum outro link tem leitura para comparar.";
-    return { title: p.name + " " + ATTN_WORD[p.state] + " por " + and(p.bad.map(b => name(b.linkId, b.linkLabel))), detail: since + value + "." + alt };
+    const alt = p.alt ? " Por " + name(p.alt.linkId, p.alt.linkLabel) + " está normal" + (p.alt.ms !== null ? " (" + ms(p.alt.ms) + ")" : "") + "." : UM_LINK ? "" : " Nenhum outro link tem leitura para comparar.";
+    return { title: p.name + " " + ATTN_WORD[p.state] + (UM_LINK ? "" : " por " + and(p.bad.map(b => name(b.linkId, b.linkLabel)))), detail: since + value + "." + alt };
   }
 
   /* ---------------------------------------------------------------- servicos do dia a dia (grade por nome, sobre o ping dos hosts) */
@@ -1208,7 +1231,7 @@
     normalizeMaintenance, matchProblem, filterProblems, sortProblems, activeFilterCount, severityCounts, clusterByName,
     hostsWithProblems, groupBy, groupLinkMap, problemsPerLink, healthSummary, proxySummary, linkSummary, overallState, plainSummary, plainName, plainAge,
     icmpDestination, icmpBaseline, icmpIsSlow, icmpInstant, icmpNow, icmpClassify, icmpEpisodes, icmpAnalyze, icmpProblemIndex, icmpDeadSince, ICMP_DISCARD_DAYS, icmpOverview, icmpAggregate, attentionPoints, attentionText, SERVICE_GROUPS, icmpServices, serviceCategoryBest, WORLD_PLACES, worldModel, SPEED_METRICS, SPEED_RANGES, speedRange, speedModel, speedNearest, horaLocal,
-    availability, dailyStrip, availabilityLevel, speedReference, speedBar, findOutages, seriesStats, sparkPath, sparkArea, timelineEvents, suggest, parseHash,
+    availability, dailyStrip, availabilityLevel, speedReference, speedBar, findOutages, resumirSerie, seriesStats, sparkPath, sparkArea, timelineEvents, suggest, parseHash,
     buildHash, tvFromSearch, toCsv
   };
 });

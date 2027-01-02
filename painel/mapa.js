@@ -160,7 +160,7 @@ function tudo() {
 }
 const cab = x => '<div class="ml mh"><span>' + x + "</span>" + LK.map((l, i) => '<button type="button" data-so="' + i + '" aria-pressed="' + (so === i) + '" title="' + esc(l.nome) + '" style="--c:' + cor(i) + '">' + esc(l.nome) + "</button>").join("") + "</div>";
 const linhaC = c => '<button type="button" class="ml' + (sel === c.id ? " on" : "") + '" data-c="' + c.id + '"><span>' + esc(L[c.id].nome) + (c.dest.length > 1 ? "<small>" + c.dest.length + "</small>" : "") + "</span>" +
-  c.v.map((v, l) => '<b class="' + (v === null ? "nd" : l === c.ganha ? "g" : volta(c, l) ? "x" : "") + '"' + (l === c.ganha ? ' style="--c:' + cor(l) + '"' : "") + ">" + (v === null ? "-" : n0(v)) + "</b>").join("") + "</button>";
+  c.v.map((v, l) => '<b class="' + (v === null ? "nd" : LK.length < 2 ? "" : l === c.ganha ? "g" : volta(c, l) ? "x" : "") + '"' + (LK.length > 1 && l === c.ganha ? ' style="--c:' + cor(l) + '"' : "") + ">" + (v === null ? "-" : n0(v)) + "</b>").join("") + "</button>";
 
 function mundo(m) {
   const P = MUNDO, fora = [...m.values()].filter(c => !emCasa(c.id)), por = {};
@@ -169,7 +169,7 @@ function mundo(m) {
   const bl = r => { const x = por[r.id], comum = portas(x); return '<section class="mb"><h2>' + r.nome + "</h2>" + (x.length ? (comum ? "<p>Mais comum: " + esc(comum) + "</p>" : "") + cab("menor ping, em ms") + x.map(linhaC).join("") : "<p>Nenhum destino do noc.yaml fica aqui.</p>") + "</section>"; };
   const giro = LK.map((x, l) => fora.filter(c => volta(c, l)).length);
   const mapa = '<div class="mm">' + (terra ? '<svg id="mw" viewBox="0 0 ' + P.W + " " + P.H + '" role="img" aria-label="Mapa com o caminho de cada link até cada cidade. Os tempos estão nas listas ao lado e abaixo."></svg>' : '<p class="mw0">' + falhou + "</p>") + "</div>";
-  const nota = '<p class="mn">O número é o destino mais rápido da cidade agora; o número pequeno ao lado do nome diz quantos destinos ela tem. Em destaque, o link que chega primeiro. ' + (LK.length > 1 ? "Sublinhado, quem leva " + DESVIO + " ms ou mais além dele: está dando volta (" + LK.map((l, i) => esc(l.nome) + ": " + giro[i]).join(", ") + "). " : "") +
+  const nota = '<p class="mn">O número é o destino mais rápido da cidade agora; o número pequeno ao lado do nome diz quantos destinos ela tem. ' + (LK.length > 1 ? "Em destaque, o link que chega primeiro. Sublinhado, quem leva " + DESVIO + " ms ou mais além dele: está dando volta (" + LK.map((l, i) => esc(l.nome) + ": " + giro[i]).join(", ") + "). " : "") +
     (rotas && rotas.dia ? "As cidades do caminho foram lidas no nome dos roteadores; o traço entre elas é ilustrativo." : "") + "</p>";
   raiz.innerHTML = '<div class="mg">' + mapa + REG.map((r, i) => '<div class="c' + (i + 1) + '">' + bl(r) + (i === 3 ? '<section class="mb" id="mcam"></section>' : "") + "</div>").join("") + "</div>" + nota;
   if (terra) desenhaMundo(m);
@@ -190,7 +190,7 @@ function portas(x) {
     const o = Object.entries(q).sort((a, b) => b[1] - a[1])[0];
     if (o) g.set(o[0], [...(g.get(o[0]) || []), l.nome]);
   });
-  return g.size ? [...g].map(([t, n]) => n.join(", ").replace(/, ([^,]*)$/, " e $1") + " " + t).join("; ") + "." : "";
+  return g.size ? [...g].map(([t, n]) => LK.length < 2 ? t : n.join(", ").replace(/, ([^,]*)$/, " e $1") + " " + t).join("; ") + "." : "";
 }
 function no(tag, at, pai) { const e = document.createElementNS(SVG, tag); for (const k in at) e.setAttribute(k, at[k]); pai.appendChild(e); return e; }
 /** Escreve o nome ao lado do ponto na primeira posicao que nao bate em outro nome. */
@@ -244,7 +244,7 @@ function desenhaMundo(m) {
 function caminhoDe(m) {
   const e = $("mcam");
   if (!sel || !m.has(sel)) {
-    e.innerHTML = "<h2>O caminho até cada cidade</h2><p>Escolha uma cidade na lista ou no mapa: os links largam juntos de " + esc(L[SP].nome) + " e chegam no tempo real de cada um. Clique no nome de um link para ver só os caminhos dele.</p><p>" + esc(quando()) + "</p>";
+    e.innerHTML = "<h2>O caminho até cada cidade</h2><p>" + (LK.length < 2 ? "Escolha uma cidade na lista ou no mapa para ver por onde o link passa até ela." : "Escolha uma cidade na lista ou no mapa: os links largam juntos de " + esc(L[SP].nome) + " e chegam no tempo real de cada um. Clique no nome de um link para ver só os caminhos dele.") + "</p><p>" + esc(quando()) + "</p>";
     return;
   }
   const c = m.get(sel), r = rotas && rotas.rotas[sel] || {}, o = LK.map((l, i) => i).sort((a, b) => (c.v[a] === null ? 1e9 : c.v[a]) - (c.v[b] === null ? 1e9 : c.v[b]));
@@ -252,7 +252,7 @@ function caminhoDe(m) {
     const x = r[LK[l].id], p = x && passos(x.p);
     return '<div class="mr" style="--c:' + cor(l) + '"><i></i><b>' + esc(LK[l].nome) + "</b><span>" + (c.v[l] === null ? "sem resposta" : n1(c.v[l]) + " ms") + "</span><small>" +
       (p ? p.map((q, j) => (j ? (q.m === "?" ? " › caminho sem nome › " : " › ") : "") + esc(L[q.c].nome) + (q.m === "d" ? " (deduzido)" : "")).join("") : "caminho não medido") + (x && x.v ? " (medido em " + dm(x.v) + ")" : "") + "</small></div>";
-  }).join("") + (terra && Object.keys(r).length && !calmo ? '<button type="button" class="ms" data-corre="1">Largar de novo</button>' : "") + "<p>" + esc(quando()) + "</p>";
+  }).join("") + (terra && Object.keys(r).length && !calmo ? '<button type="button" class="ms" data-corre="1">' + (LK.length < 2 ? "Ver de novo" : "Largar de novo") + "</button>" : "") + "<p>" + esc(quando()) + "</p>";
   if (!quieto && terra) corrida(c, r);
 }
 /* a corrida: todos largam juntos, e a duracao de cada um e o ping dele */
@@ -315,9 +315,14 @@ function pais(m) {
       return '<div class="mt"><span>' + esc(r.n) + "</span><b>" + n1(r.a) + '</b><i class="e"><u style="width:' + (g === a ? w : 0) + "%;background:" + cor(a) + '"></u></i><i><u style="width:' + (g === b ? w : 0) + "%;background:" + cor(b) + '"></u></i><b>' + n1(r.b) + "</b><small>" + (g < 0 ? "empate" : esc(LK[g].nome) + ": " + n1(Math.abs(r.d)) + " ms antes") + "</small></div>";
     }).join("") + (rows.length > cabem ? '<button type="button" class="ms" data-todos="1">' + (todos ? "Mostrar menos" : "Ver todos (" + rows.length + ")") + "</button>" : "") + "</section>";
   const C = terra && acharCasa();
-  raiz.innerHTML = '<div class="mg br"><div class="mm">' + (terra ? '<p>A linha tem a cor do link mais rápido em cada cidade.</p><svg id="mw" viewBox="0 0 ' + C.P.W + " " + C.P.H + '" role="img" aria-label="Mapa do país com o link mais rápido em cada cidade"></svg>' : '<p class="mw0">' + falhou + "</p>") + '</div><div class="cb"><section class="mb"><h2>Quem chega primeiro</h2><p>' +
+  /* um link so: nao ha disputa, entao o lado do mapa mostra o tempo de cada destino, do mais perto ao mais longe */
+  const meus = N.filter(d => d.v[0] !== null).sort((x, y) => x.v[0] - y.v[0]), teto = Math.max(1, ...meus.map(d => d.v[0]));
+  const sozinho = LK.length > 1 ? "" : '<section class="mb"><h2>Do mais perto ao mais longe</h2><p>' + (N.length ? "Ping de agora de cada destino do país, em ms." : "Nenhum destino do noc.yaml fica neste país.") + "</p>" +
+    meus.slice(0, todos ? 999 : cabem).map(d => '<div class="mp" style="--c:' + cor(0) + '"><span>' + esc(d.n) + '</span><i style="width:' + d.v[0] / teto * 100 + '%"></i><b>' + n1(d.v[0]) + "</b></div>").join("") +
+    (meus.length > cabem ? '<button type="button" class="ms" data-todos="1">' + (todos ? "Mostrar menos" : "Ver todos (" + meus.length + ")") + "</button>" : "") + "</section>";
+  raiz.innerHTML = '<div class="mg br"><div class="mm">' + (terra ? (LK.length > 1 ? "<p>A linha tem a cor do link mais rápido em cada cidade.</p>" : "") + '<svg id="mw" viewBox="0 0 ' + C.P.W + " " + C.P.H + '" role="img" aria-label="' + (LK.length > 1 ? "Mapa do país com o link mais rápido em cada cidade" : "Mapa do país com o tempo até cada cidade") + '"></svg>' : '<p class="mw0">' + falhou + "</p>") + '</div><div class="cb">' + (sozinho || '<section class="mb"><h2>Quem chega primeiro</h2><p>' +
     (N.length ? "Quantos dos " + N.length + " destinos do país cada link atende primeiro. " + empates + " empates, com diferença menor que " + EMPATE + " ms." : "Nenhum destino do noc.yaml fica neste país.") + "</p>" +
-    LK.map((l, i) => [i, placar[i]]).sort((x, y) => y[1] - x[1]).map(([i, n]) => '<div class="mp" style="--c:' + cor(i) + '"><span>' + esc(LK[i].nome) + '</span><i style="width:' + n / mx * 100 + '%"></i><b>' + n + "</b></div>").join("") + "</section>" + guerra + "</div></div>";
+    LK.map((l, i) => [i, placar[i]]).sort((x, y) => y[1] - x[1]).map(([i, n]) => '<div class="mp" style="--c:' + cor(i) + '"><span>' + esc(LK[i].nome) + '</span><i style="width:' + n / mx * 100 + '%"></i><b>' + n + "</b></div>").join("") + "</section>" + guerra) + "</div></div>";
   if (!terra) return;
   const P = C.P, s = $("mw"), e = P.W / (s.clientWidth || 700), fz = 14 * Math.max(.8, Math.min(2.4, e)), caixas = [];
   no("path", { d: contorno(P, f => f !== C.f), class: "terra viz" }, s); no("path", { d: contorno(P, f => f === C.f), class: "terra" }, s);

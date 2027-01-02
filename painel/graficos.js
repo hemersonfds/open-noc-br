@@ -127,6 +127,24 @@
   }
   V.latencyCap = latencyCap;
 
+  /* Um link so: a tela inteira e dele, entao a resposta vira a linha do valor tipico dentro da faixa do quanto variou, e as quedas
+     aparecem em vermelho. Ponto a ponto, um dia inteiro na largura de um celular vira um borrao. */
+  const PASSO = { 6: 180, 24: 600, 168: 3600 };
+  function seriesDeUm(link, hours, metric) {
+    const cor = V.opColor(link.id), nome = V.opLabel(link.id, link.label), passo = metric === "rtt" ? PASSO[hours] : 0;
+    const quedas = { silent: true, itemStyle: { color: "rgba(243,72,91,.18)" }, data: C.findOutages(link).map(o => [{ xAxis: o.from }, { xAxis: Math.max(o.to, o.from + 60000) }]) };
+    if (!passo) return null;
+    /* ping que nao voltou chega como 0: nao e resposta rapida, e falta de resposta */
+    const f = C.resumirSerie((link.rtt || []).map(x => (V.num(x.value, 0) > 0 ? x : { clock: x.clock, value: null })), passo), t = x => x.clock * 1000;
+    const base = { type: "line", showSymbol: false, connectNulls: false, smooth: true };
+    return { passo, faixas: f, series: [
+      Object.assign({}, base, { name: nome, data: f.map(x => [t(x), x.mediana]), lineStyle: { width: 2, color: cor }, itemStyle: { color: cor }, z: 3, markArea: quedas }),
+      Object.assign({}, base, { name: "menor", stack: "faixa", stackStrategy: "all", silent: true, data: f.map(x => [t(x), x.menor]), lineStyle: { width: 0, color: cor }, itemStyle: { color: cor } }),
+      Object.assign({}, base, { name: "faixa", stack: "faixa", stackStrategy: "all", silent: true, data: f.map(x => [t(x), x.menor === null ? null : x.maior - x.menor]), lineStyle: { width: 0, color: cor }, itemStyle: { color: cor }, areaStyle: { color: cor, opacity: .28 } })
+    ] };
+  }
+  const cada = s => (s < 3600 ? s / 60 + " min" : s === 3600 ? "hora" : s / 3600 + " h");
+
   let wanToken = 0;
   V.drawWan = async function () {
     const token = ++wanToken, hours = V.ui.range, metric = V.ui.metric;
@@ -139,16 +157,22 @@
     const hasData = links.some(l => (l[metric] || []).length);
     setEmpty("wanEmpty", hasData ? "" : (data ? "Nenhum histórico disponível neste período." : "Histórico indisponível nesta consulta. Nova tentativa em instantes."));
     const p = palette(), unit = metric === "loss" ? "%" : "ms";
-    const series = links.map(l => Object.assign({
+    const um = V.UM && links.length === 1 ? seriesDeUm(links[0], hours, metric) : null, nota = document.getElementById("wanNote");
+    nota.hidden = !um || !hasData;
+    if (um) nota.textContent = "A linha é a resposta típica de cada " + cada(um.passo) + "; a faixa mostra o quanto ela variou. Em vermelho, quando o link caiu ou perdeu metade dos pacotes.";
+    const series = um ? um.series : links.map(l => Object.assign({
       name: V.opLabel(l.id, l.label), type: "line", showSymbol: false, connectNulls: false, sampling: "lttb",
       data: (l[metric] || []).map(pt => [V.num(pt.clock, 0) * 1000, pt.value === null || pt.value === undefined ? null : V.num(pt.value)]),
       emphasis: { focus: "series" }
     }, lineLook(V.opColor(l.id), links.length)));
     chart.setOption({
       backgroundColor: "transparent", animation: false, color: series.map(s => s.lineStyle.color),
-      legend: { top: 0, left: 0, type: "scroll", selected: V.ui.legend, textStyle: { color: p.text, fontSize: 12 } },
+      legend: { show: !V.UM, top: 0, left: 0, type: "scroll", selected: V.ui.legend, textStyle: { color: p.text, fontSize: 12 } },
       tooltip: { trigger: "axis", confine: true, backgroundColor: "rgba(3,4,6,.96)", borderColor: "rgba(168,85,247,.45)", textStyle: { color: "#f4f7fb", fontSize: 12 },
-        formatter: params => "<b>" + esc(hourMin(params[0].axisValue)) + "</b><br>" + params.filter(i => Array.isArray(i.value)).sort((a, b) => (V.num(b.value[1], -1)) - (V.num(a.value[1], -1)))
+        formatter: um ? params => {
+          const x = um.faixas[params[0].dataIndex];
+          return "<b>" + esc(hourMin(params[0].axisValue)) + "</b><br>" + (!x || x.mediana === null ? "sem leitura" : "<b>" + V.fmt(x.mediana, 1, " ms") + "</b><br><small>de " + V.fmt(x.menor, 1) + " a " + V.fmt(x.maior, 1, " ms") + "</small>");
+        } : params => "<b>" + esc(hourMin(params[0].axisValue)) + "</b><br>" + params.filter(i => Array.isArray(i.value)).sort((a, b) => (V.num(b.value[1], -1)) - (V.num(a.value[1], -1)))
           .map(i => i.marker + " " + esc(i.seriesName) + ": <b>" + V.fmt(i.value[1], 2, " " + unit) + "</b>").join("<br>") },
       grid: { top: 38, left: 8, right: 14, bottom: 28, containLabel: true },
       xAxis: { type: "time", boundaryGap: false, axisLabel: { color: p.text, fontSize: 11, hideOverlap: true }, axisLine: { lineStyle: { color: p.border } }, splitLine: { show: false } },

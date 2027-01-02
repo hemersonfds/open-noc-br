@@ -1,7 +1,8 @@
 # Configuração do NOC. Copie para noc.yaml e ajuste: é o único arquivo que você precisa editar.
 # Depois de mudar qualquer coisa aqui, rode de novo:
 #   docker compose run --rm preparar
-#   docker compose up -d
+#   docker compose up -d --build
+# Só reiniciar os contêineres não aplica a mudança.
 
 nome: Meu NOC
 fuso: America/Sao_Paulo
@@ -20,6 +21,7 @@ zabbix:
 origem: sao-paulo
 
 # Um bloco por link de internet. Pode ser um, dois ou quantos você tiver.
+# Tem um link só? Apague o bloco "reserva" inteiro: o painel troca as comparações entre links pelo histórico do seu.
 links:
   - id: fibra                     # letras minúsculas, números e hífen; não mude depois de instalar
     nome: Fibra

@@ -6,7 +6,7 @@
   const V = window.NOC, C = V.C, esc = V.esc;
   const LINKS = (V.CFG.links || []).map(l => ({ id: l.id, nome: l.nome })), LUGARES = V.CFG.lugares || {}, ORIGEM = V.CFG.origem;
   const PAIS = LUGARES[ORIGEM] ? LUGARES[ORIGEM].label.split(", ").pop() : "";
-  const ABAS = { mundo: ["Mundo", "Caminhos do mundo"], casa: [PAIS, "Quem chega primeiro"] };
+  const ABAS = { mundo: ["Mundo", "Caminhos do mundo"], casa: [PAIS, V.UM ? "Tempo até cada destino" : "Quem chega primeiro"] };
   const SEM = "Sem dados do ping agora (carregando ou API indisponível). Isto não significa que os destinos estejam bem.";
   const CONTORNO = "/mundo.json" + ((document.currentScript.src.match(/\?.*/) || [""])[0]);
   const $ = id => document.getElementById(id);

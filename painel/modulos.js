@@ -38,7 +38,7 @@
     if (!r) { marca("trafficState", "Sem dados", "warn"); put("trafficCards", '<p class="empty">Sem dados do tráfego agora.</p>'); return; }
     const soma = (lado, campo) => { const v = r.links.map(l => V.num(l[lado][campo])).filter(x => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
     const lidos = r.links.filter(l => V.num(l.download.agora_bps) !== null).length;
-    marca("trafficState", lidos === r.links.length ? "Todos medidos" : lidos + " de " + r.links.length + " medidos", lidos === r.links.length ? "ok" : "warn");
+    marca("trafficState", V.UM && lidos ? "Medido" : lidos === r.links.length ? "Todos medidos" : lidos + " de " + r.links.length + " medidos", lidos === r.links.length ? "ok" : "warn");
     const total = l => (V.num(l.download.mes) || 0) + (V.num(l.upload.mes) || 0), maior = Math.max(1, ...r.links.map(total));
     put("trafficTotal", [["Download agora", taxa(soma("download", "agora_bps"))], ["Upload agora", taxa(soma("upload", "agora_bps"))], ["Baixado no mês", volume(soma("download", "mes"))], ["Enviado no mês", volume(soma("upload", "mes"))]].map(([n, v]) => medida(n, v)).join(""));
     put("trafficCards", r.links.map(l => {

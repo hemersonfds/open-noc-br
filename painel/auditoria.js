@@ -19,6 +19,10 @@
   try { const t = localStorage.getItem("noc-tema"); if (["soft", "dark", "oled"].includes(t)) document.documentElement.dataset.theme = t; } catch (e) { /* modo privado */ }
   document.querySelectorAll("[data-nome]").forEach(el => { el.textContent = CFG.nome || "NOC"; });
   $("demoAviso").hidden = !CFG.demo;
+  if ((CFG.links || []).length === 1) {
+    document.title = "Auditoria do link";
+    document.querySelectorAll("[data-um]").forEach(el => { el.textContent = el.dataset.um; });
+  }
 
   const selo = s => '<span class="state-tag ' + SITUACAO[s][1] + '">' + SITUACAO[s][0] + "</span>";
   const linha = (nome, sub, meta, resultado, medicoes, situacao) => "<tr><td><strong>" + nome + "</strong><small>" + sub + '</small></td><td data-l="Meta"><div>' + meta + '</div></td><td data-l="Resultado"><div>' + resultado +

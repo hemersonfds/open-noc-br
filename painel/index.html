@@ -97,6 +97,7 @@
   </header>
 
   <p class="demo-aviso" id="demoAviso" role="note" hidden><strong>Demonstração.</strong> Links, medidas e alertas desta tela são inventados: nada aqui foi medido.</p>
+  <p class="demo-aviso" id="configAviso" role="status" hidden><strong>O noc.yaml mudou e ainda não vale por inteiro.</strong> <span>Reiniciar os contêineres não basta. Rode, nesta ordem:</span> <code>docker compose run --rm preparar</code> <code>docker compose up -d --build</code></p>
 
   <div class="tvbar" id="shortcutBar" hidden>
     <strong id="tvScene">Visão geral</strong>
@@ -142,17 +143,18 @@
     </section>
 
     <section id="wan" class="scene" aria-labelledby="h-wan">
-      <div class="section-head"><div><small>CONEXÃO COM A INTERNET</small><h2 id="h-wan">Internet</h2><p>Como está cada link, a velocidade em relação ao contratado e quanto tempo ficou no ar. Toque em um link para ver o diagnóstico.</p></div><a class="chip" href="/auditoria.html">O link entrega o que prometeu?</a><span class="state-tag" id="wanState">Consultando</span></div>
+      <div class="section-head"><div><small>CONEXÃO COM A INTERNET</small><h2 id="h-wan">Internet</h2><p data-um="Como está o link, a velocidade em relação ao contratado e quanto tempo ficou no ar. Toque nele para ver o diagnóstico.">Como está cada link, a velocidade em relação ao contratado e quanto tempo ficou no ar. Toque em um link para ver o diagnóstico.</p></div><a class="chip" href="/auditoria.html">O link entrega o que prometeu?</a><span class="state-tag" id="wanState">Consultando</span></div>
       <div id="wanCards" class="wan-grid"><div class="skeleton card"></div><div class="skeleton card"></div><div class="skeleton card"></div></div>
       <article class="panel wan-chart">
         <div class="panel-head">
-          <div><small>COMPARATIVO</small><h3>Um link contra o outro</h3></div>
+          <div><small data-um="HISTÓRICO">COMPARATIVO</small><h3 data-um="Resposta e perda do link">Um link contra o outro</h3></div>
           <div class="tools"><div class="seg" id="wanMetric" role="group" aria-label="Métrica"></div><div class="seg" id="wanRange" role="group" aria-label="Período"></div></div>
         </div>
         <div class="chart-box tall"><div id="wanChart" class="chart" role="img" aria-label="Histórico de resposta ou perda de pacotes dos links"></div><p id="wanEmpty" class="empty overlay" hidden></p></div>
+        <p class="note" id="wanNote" hidden></p>
       </article>
       <article class="panel" id="sigPanel" hidden>
-        <div class="panel-head"><div><small>SINAL</small><h3>Sinal de cada conexão</h3></div><span class="state-tag" id="sigState">Consultando</span></div>
+        <div class="panel-head"><div><small>SINAL</small><h3 data-um="Sinal da conexão">Sinal de cada conexão</h3></div><span class="state-tag" id="sigState">Consultando</span></div>
         <div id="sigCards" class="tr-grid"></div>
         <p class="note">Lido no próprio modem ou na antena. O desenho mostra as últimas 24 horas. Sinal fora do normal costuma aparecer antes da queda.</p>
         <p class="note" id="sigAjuda"></p>
@@ -163,14 +165,14 @@
         <p class="note">Chuva forte pesa mais em rádio, celular e satélite. Dados do tempo: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>, licença <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
       </article>
       <article class="panel" id="trafficPanel" hidden>
-        <div class="panel-head"><div><small>TRÁFEGO</small><h3>Quanto está passando em cada link</h3></div><span class="state-tag" id="trafficState">Consultando</span></div>
+        <div class="panel-head"><div><small>TRÁFEGO</small><h3 data-um="Quanto está passando no link">Quanto está passando em cada link</h3></div><span class="state-tag" id="trafficState">Consultando</span></div>
         <div id="trafficTotal" class="metrics"></div>
         <div id="trafficCards" class="tr-grid"></div>
         <p class="note">Contado na porta do roteador. O desenho mostra a última hora: a linha cheia é o download e a tracejada, o upload. O tempo em que o NOC ficou desligado não entra no volume, então ele pode ser menor que o da operadora.</p>
       </article>
       <article class="panel speed-panel" id="speedPanel">
         <div class="panel-head">
-          <div><small>HISTÓRICO DOS TESTES</small><h3>Velocidade de cada link ao longo do tempo</h3></div>
+          <div><small>HISTÓRICO DOS TESTES</small><h3 data-um="Velocidade ao longo do tempo">Velocidade de cada link ao longo do tempo</h3></div>
           <div class="tools"><span class="state-tag" id="speedState">Consultando</span><div class="seg" id="speedMetric" role="group" aria-label="Medida"></div><div class="seg" id="speedView" role="group" aria-label="Visão do gráfico"></div><div class="seg" id="speedRange" role="group" aria-label="Período"></div></div>
         </div>
         <div class="chart-box"><div id="speedChart" class="chart" role="img" aria-label="Histórico dos testes de velocidade de cada link: download, upload ou ping. Os mesmos números estão na tabela abaixo do gráfico."></div><p id="speedEmpty" class="empty overlay" hidden></p></div>
@@ -180,11 +182,11 @@
       <article class="panel" id="webPanel">
         <div class="panel-head"><div><small>TEMPO ATÉ O PRIMEIRO BYTE</small><h3>Quanto uma página demora para começar a abrir</h3></div><span class="state-tag" id="webState">Consultando</span></div>
         <div id="webBars" class="web-bars"></div>
-        <p class="note">A mesma página pequena do Google, aberta por cada link. As cores mostram onde o tempo foi gasto. Quanto menor, melhor.</p>
+        <p class="note"><span data-um="Uma página pequena do Google.">A mesma página pequena do Google, aberta por cada link.</span> As cores mostram onde o tempo foi gasto. Quanto menor, melhor.</p>
       </article>
       <article class="panel" id="routesPanel">
         <div class="panel-head">
-          <div><small>ROTAS</small><h3>Por onde cada link passa</h3></div>
+          <div><small>ROTAS</small><h3 data-um="Por onde o link passa">Por onde cada link passa</h3></div>
           <div class="tools"><div class="seg" id="routesLink" role="group" aria-label="Link"></div></div>
         </div>
         <div id="routesList" class="table-wrap"></div>
@@ -194,12 +196,12 @@
 
     <section id="icmp" class="scene" aria-labelledby="h-icmp">
       <div class="section-head">
-        <div><small>PING DOS DESTINOS, LINK A LINK</small><h2 id="h-icmp">Ping dos destinos</h2><p>Cada link testa os mesmos destinos com ping. Aqui estão os que ficaram sem resposta ou com ping alto, quando começou e quando voltaram ao normal.</p></div>
+        <div><small data-um="DO LINK PARA FORA">PING DOS DESTINOS, LINK A LINK</small><h2 id="h-icmp">Ping dos destinos</h2><p><span data-um="O link testa cada destino com ping.">Cada link testa os mesmos destinos com ping.</span> Aqui estão os que ficaram sem resposta ou com ping alto, quando começou e quando voltaram ao normal.</p></div>
         <span class="state-tag" id="icmpState">Consultando</span>
       </div>
       <article class="panel svc-panel" id="svcPanel">
         <div class="panel-head">
-          <div><small>SERVIÇOS DO DIA A DIA</small><h3>Como estão os serviços em cada link</h3></div>
+          <div><small>SERVIÇOS DO DIA A DIA</small><h3 data-um="Como estão os serviços">Como estão os serviços em cada link</h3></div>
           <span class="state-tag" id="svcState">Consultando</span>
         </div>
         <div id="svcGrid"><div class="skeleton card"></div></div>
@@ -217,7 +219,7 @@
       </article>
       <article class="panel" id="testPanel" hidden>
         <div class="panel-head">
-          <div><small>TESTE NA HORA</small><h3>Testar um endereço por cada link</h3></div>
+          <div><small>TESTE NA HORA</small><h3 data-um="Testar um endereço">Testar um endereço por cada link</h3></div>
           <span class="state-tag" id="testState">Pronto</span>
         </div>
         <form id="testForm" class="test-form">
@@ -231,14 +233,14 @@
       <div class="icmp-charts">
         <article class="panel">
           <div class="panel-head">
-            <div><small>COMPARATIVO</small><h3>Um link contra o outro, todos os destinos</h3></div>
+            <div><small data-um="HISTÓRICO">COMPARATIVO</small><h3 data-um="Todos os destinos">Um link contra o outro, todos os destinos</h3></div>
             <div class="tools"><div class="seg" id="icmpMetric" role="group" aria-label="Métrica"></div><div class="seg" id="icmpScope" role="group" aria-label="Destinos"></div></div>
           </div>
           <div class="chart-box"><div id="icmpCompareChart" class="chart" role="img" aria-label="Comparação do ping dos destinos entre os links"></div><p id="icmpCompareEmpty" class="empty overlay" hidden></p></div>
         </article>
         <article class="panel">
           <div class="panel-head">
-            <div><small>COMPARATIVO</small><h3>Um destino em todos os links</h3></div>
+            <div><small data-um="HISTÓRICO">COMPARATIVO</small><h3 data-um="Um destino de cada vez">Um destino em todos os links</h3></div>
             <div class="tools"><select id="icmpDest" data-act="icmp-dest" aria-label="Destino"></select></div>
           </div>
           <div class="chart-box"><div id="icmpDestChart" class="chart" role="img" aria-label="Ping de um destino em cada link"></div><p id="icmpDestEmpty" class="empty overlay" hidden></p></div>

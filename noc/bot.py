@@ -25,6 +25,7 @@ from .consultas import Cliente, ErroConsulta, alvo
 VALE_CONVERSA, VALE_MENSAGEM, POR_PAGINA, MAXIMO = 600, 300, 8, 100
 COMANDOS = {"destinos": "ver o que é testado com ping", "acrescentar": "pôr um destino no ping", "tirar": "tirar um destino do ping", "cancelar": "desistir do que está em andamento", "ajuda": "o que eu faço"}
 DE_TESTE = {"ping": "ping de um endereço por cada link", "rota": "caminho até um endereço por um link"}
+DE_TESTE_UM = {"ping": "ping de um endereço", "rota": "caminho até um endereço"}      # com um link só não há o que escolher
 
 
 class ErroTelegram(Exception):
@@ -162,7 +163,7 @@ class Bot:
         self.links = [(l["id"], l["nome"]) for l in cfg["links"]]
         self.tg, self.pode, self.lista, self.fila, self.estado, self.agora = tg, pode, lista, fila, estado, relogio
         self.conversas, self.avisados = {}, set()
-        self.comandos = dict(DE_TESTE if fila else {}, **COMANDOS)
+        self.comandos = dict((DE_TESTE if len(self.links) > 1 else DE_TESTE_UM) if fila else {}, **COMANDOS)
         self.em_fio = lambda f, *a: threading.Thread(target=self._sem_cair, args=(f, *a), daemon=True).start()
 
     def _sem_cair(self, f, *a):

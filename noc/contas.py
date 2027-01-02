@@ -140,6 +140,12 @@ def reduzir(pontos, maximo, juntar=None):
     return [(f[len(f) // 2][0], juntar([v for _, v in f])) for _, f in sorted(faixas.items())]
 
 
+def media_das_respostas(vs):
+    """O Zabbix grava 0 quando o ping não volta. Zero não é resposta rápida: fica fora da média, e só sobra se nada respondeu."""
+    bons = [v for v in vs if v > 0]
+    return sum(bons) / len(bons) if bons else 0
+
+
 def ultimo_dia_de_rota(valores, fuso, agora, dias=7):
     """valores: [(clock, {lugar: caminho})] do mais novo para o mais velho. Um caminho que falhou só hoje fica com o último visto, por até `dias`, com a data."""
     if not valores:

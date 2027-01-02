@@ -48,6 +48,7 @@
 
   V.renderTop = function (d) {
     const h = d.healthSummary;
+    $("configAviso").hidden = !d.checks.some(c => c.id === "config");
     const pill = $("healthPill");
     pill.dataset.level = h.level;
     pill.querySelector("span").textContent = h.total ? "Sistema " + (h.total - h.warn - h.error - h.unknown) + "/" + h.total : "Sistema";
@@ -153,7 +154,7 @@
       '<article class="kpi"' + tone(hc.total, hc.level === "error" ? "bad" : hc.level === "ok" ? "ok" : "warn") + '><small>Saúde do monitor</small><button type="button" class="kpi-main ' + hc.level + '" data-act="drawer" data-kind="health" data-id="geral">' + (hc.total ? (hc.total - hc.warn - hc.error - hc.unknown) + "/" + hc.total : "—") + "</button>" +
       "<span>" + (hc.total ? plural(hc.warn, "aviso", "avisos") + " · " + plural(hc.error, "falha", "falhas") : "sem dados da coleta") + "</span></article>" +
       '<article class="kpi"><small>Disponibilidade em 30 dias</small><button type="button" class="kpi-main" data-act="go" data-go="wan">' + (avg === null ? "—" : V.pct(avg, 2)) + "</button>" +
-      "<span>" + (worst ? "a mais baixa: " + esc(V.opLabel(worst.l.id, worst.l.label)) + " " + V.pct(worst.a.percent, 2) : "placar indisponível") + "</span></article>" +
+      "<span>" + (worst ? (V.UM ? "do link " + esc(V.opLabel(worst.l.id, worst.l.label)) : "a mais baixa: " + esc(V.opLabel(worst.l.id, worst.l.label)) + " " + V.pct(worst.a.percent, 2)) : "placar indisponível") + "</span></article>" +
       "</div>";
   };
 
@@ -200,7 +201,7 @@
     placar: ["Placar dos links", "Quem está melhor hoje e no mês."],
     eventos: ["O que aconteceu", "Alertas, quedas de link e manutenções ao longo do tempo."]
   };
-  V.PANEL_TABS = Object.keys(PANEL);
+  V.PANEL_TABS = Object.keys(PANEL).filter(k => !(V.UM && k === "placar"));
 
   function renderScoreboard() {
     const board = V.store.scoreboard.data, month = Boolean(V.ui.scoreMonth), src = board && (month ? board.month : board.today);

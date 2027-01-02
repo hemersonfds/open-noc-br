@@ -4,6 +4,22 @@ A versão mais nova vem primeiro. O zero na frente do número avisa que o projet
 
 **Para atualizar, de qualquer versão:** siga os [quatro passos](docs/copias-e-atualizacao.md#atualizar). O seu `noc.yaml` antigo continua valendo e as senhas do `.env` são mantidas. "Ao atualizar" diz só o que muda sozinho ou o que falta preencher; tudo o que é opcional chega desligado.
 
+## 0.7.1 - 01/01/2027
+
+**Mudou**
+
+- **O painel se ajusta a quem tem um link só.** Somem o placar, "quem chega primeiro" e as outras comparações entre links. No lugar entram o histórico do link, o tempo até cada destino e frases no singular. O aviso de um destino fora do ar deixa de dizer que a culpa é do destino, porque sem um segundo link não dá para saber. Com dois links ou mais o painel continua como era.
+- Com um link só, o gráfico de resposta de 6 h, 24 h e 7 dias mostra a linha do valor típico e a faixa do quanto ele variou. Antes, no celular, um dia inteiro virava um borrão.
+
+**Corrigido**
+
+- Quem mudava o `noc.yaml` e só reiniciava os contêineres ficava sem saber por que a mudança não valia; o caso mais comum era o teste da Ookla, que nunca começava. Agora o painel mostra um aviso no alto, com os dois comandos que faltam, e o coletor diz o mesmo no registro dele.
+- No histórico de 7 dias, os pings sem resposta entravam na média como 0 ms e faziam o link parecer mais rápido nas horas em que caiu. Vale para qualquer número de links.
+
+**Ao atualizar**
+
+- Nada a preencher. O aplicativo para Android continua o 0.7.0.
+
 ## 0.7.0 - 29/12/2026
 
 **Mudou**

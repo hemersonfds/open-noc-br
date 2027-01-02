@@ -536,6 +536,22 @@ def arquivo(caminho=None):
     return d or {}
 
 
+def falta_aplicar():
+    """O noc.yaml mudou depois do último "preparar"? Reiniciar os contêineres só relê o arquivo: programa de velocidade, links e senhas entram pelo
+    preparar. O preparar anota o resumo do arquivo em NOC_VERSAO; sem essa anotação (demonstração, testes) não há o que comparar."""
+    versao = os.environ.get("NOC_VERSAO")
+    if not versao:
+        return False
+    try:
+        return resumo_do_arquivo(Path(os.environ.get("NOC_CONFIG", "noc.yaml"))) != versao
+    except OSError:
+        return False
+
+
+def resumo_do_arquivo(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+
+
 def ler(caminho=None):
     d = arquivo(caminho)
     if isinstance(d, dict) and isinstance(d.get("telegram"), dict) and d["telegram"].get("comandos") is True:

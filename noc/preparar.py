@@ -2,7 +2,6 @@
 
 Rode de novo sempre que mudar o noc.yaml. Senha que já existe nunca é trocada.
 """
-import hashlib
 import json
 import os
 import secrets
@@ -168,7 +167,7 @@ def main():
     except C.ErroConfig as e:
         sys.exit("Configuração: %s" % e)
     e = RAIZ / ".env"
-    texto, falta_telegram = env(cfg, e.read_text(encoding="utf-8") if e.exists() else "", hashlib.sha256(arq.read_bytes()).hexdigest()[:12])
+    texto, falta_telegram = env(cfg, e.read_text(encoding="utf-8") if e.exists() else "", C.resumo_do_arquivo(arq))
     links = compose(cfg)
     # senão o Docker cria, e a pasta fica do root
     pasta("copias", 0o700, RAIZ.stat().st_uid, RAIZ.stat().st_gid)

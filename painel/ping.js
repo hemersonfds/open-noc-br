@@ -53,7 +53,7 @@
   }
 
   const legend = ov => '<p class="legend-line icmp-legend" aria-hidden="true">' + ["ok", "slow", "loss", "down", "unknown"].map(s => '<span><span class="hm-key st-' + s + '"></span>' + esc(STATE[s]) + "</span>").join("") +
-    "<small>Cada quadrado é um destino, na mesma ordem em todos os links. Toque para ver o detalhe.</small></p>";
+    "<small>" + (V.UM ? "Cada quadrado é um destino." : "Cada quadrado é um destino, na mesma ordem em todos os links.") + " Toque para ver o detalhe.</small></p>";
 
   /** Nota abaixo da grade: quem foi ocultado e por que. Idade "mais de N dias" quando o Zabbix nao guarda o comeco (tendencias de 30 dias). */
   const hiddenNote = ov => !ov.discarded.length ? "" : '<p class="note icmp-hidden">Ocultos da grade: ' + ov.discarded.map(x => esc(x.name) + " (sem ping há " + (x.atLeast ? "mais de " : "") +
@@ -172,7 +172,7 @@
   function lineOptions(series, unit, digits, p, extra) {
     return Object.assign({
       backgroundColor: "transparent", animation: false, color: series.map(s => s.lineStyle.color),
-      legend: { top: 0, left: 0, type: "scroll", textStyle: { color: p.text, fontSize: 12 } },
+      legend: { show: !V.UM, top: 0, left: 0, type: "scroll", textStyle: { color: p.text, fontSize: 12 } },
       tooltip: { trigger: "axis", confine: true, backgroundColor: "rgba(3,4,6,.96)", borderColor: "rgba(168,85,247,.45)", textStyle: { color: "#f4f7fb", fontSize: 12 }, formatter: axisTip(unit, digits) },
       grid: { top: 38, left: 8, right: 14, bottom: 28, containLabel: true },
       xAxis: { type: "time", boundaryGap: false, axisLabel: { color: p.text, fontSize: 11, hideOverlap: true }, axisLine: { lineStyle: { color: p.border } }, splitLine: { show: false } },

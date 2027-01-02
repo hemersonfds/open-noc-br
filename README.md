@@ -1,6 +1,6 @@
 # open-noc-br
 
-Um painel que mostra, ao vivo, como está cada link de internet que você tem: se está no ar, quanto demora, quanto perde, que velocidade entrega e por onde passa. Serve para dois links ou para sete, em casa ou na empresa.
+Um painel que mostra, ao vivo, como está cada link de internet que você tem: se está no ar, quanto demora, quanto perde, que velocidade entrega e por onde passa. Serve para um link, para dois ou para sete, em casa ou na empresa.
 
 Vem com tudo: o Zabbix completo, um medidor separado para cada link, o painel e a configuração automática. Você só precisa do Docker e edita um arquivo só.
 

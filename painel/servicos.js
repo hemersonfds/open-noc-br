@@ -35,6 +35,7 @@
   function verdict(s) {
     if (s.discarded) return { tone: "", text: "Descartado" };
     if (s.state === "unknown") return { tone: "", text: "Sem leitura" };
+    if (V.UM) return s.bad ? { tone: s.state === "down" ? "bad" : "warn", text: { down: "Sem ping", slow: "Ping alto", loss: "Perda de pacotes" }[s.state] } : { tone: "ok", text: "Normal" };
     if (s.bad) return { tone: s.state === "down" ? "bad" : "warn", text: s.bad === 1 ? "1 link com problema" : s.bad + " links com problema" };
     if (s.known === s.total) return { tone: "ok", text: "Normal nos " + s.total + " links" };
     return { tone: "", text: "Normal em " + s.known + " de " + s.total };
@@ -56,7 +57,7 @@
       (s.best && s.known > 1 ? '<small class="svc-best" title="' + esc("Mais rápido agora: " + linkName(s.best.linkId, s.best.linkLabel) + ", " + ms(s.best.ms)) + '"><i class="dot svc-best-dot" style="--c:' + V.opColor(s.best.linkId) +
              '"></i><span class="svc-best-label">Mais rápido agora: ' + esc(linkName(s.best.linkId, s.best.linkLabel)) + ', </span><span class="svc-best-ms">' + esc(ms(s.best.ms)) + "</span></small>" : "");
     return s.known
-      ? '<button type="button" class="svc ' + v.tone + '" data-act="svc-pick" data-name="' + esc(s.key) + '" title="Comparar ' + esc(s.label) + ' nos links">' + inner + "</button>"
+      ? '<button type="button" class="svc ' + v.tone + '" data-act="svc-pick" data-name="' + esc(s.key) + '" title="' + esc(V.UM ? "Ver o histórico de " + s.label : "Comparar " + s.label + " nos links") + '">' + inner + "</button>"
       : '<div class="svc idle">' + inner + "</div>";
   }
 
@@ -85,13 +86,13 @@
     if (c.bad) tagState("svcState", (c.bad === 1 ? "1 com problema" : c.bad + " com problema") + off, worstBad ? "bad" : "warn");
     else if (c.unknown) tagState("svcState", "Normais, " + c.unknown + " sem leitura" + off, "warn");
     else tagState("svcState", "Tudo normal" + off, "ok");
-    const legend = '<p class="legend-line svc-legend" aria-hidden="true">' + sv.links.map(l => '<span><i class="dot" style="--c:' + V.opColor(l.id) + '"></i>' + esc(linkName(l.id, l.label)) + "</span>").join("") +
-      "<small>Cada marca é um link, nesta ordem (um percentual é perda de pacotes). Toque num serviço para comparar o ping dele nos " + sv.links.length + ' links.</small>' +
+    const legend = '<p class="legend-line svc-legend" aria-hidden="true">' + (V.UM ? [] : sv.links).map(l => '<span><i class="dot" style="--c:' + V.opColor(l.id) + '"></i>' + esc(linkName(l.id, l.label)) + "</span>").join("") +
+      "<small>" + (V.UM ? "Um percentual é perda de pacotes. Toque num serviço para ver o histórico dele." : "Cada marca é um link, nesta ordem (um percentual é perda de pacotes). Toque num serviço para comparar o ping dele nos " + sv.links.length + " links.") + "</small>" +
       '<small class="svc-key">Verde: normal. Laranja: perda de pacotes. Amarelo: ping alto. Vermelho com ×: sem ping. Vazio: sem leitura.' + (c.discarded ? ' Cinza tracejado: descartado (sem ping em nenhum link há mais de ' + V.C.ICMP_DISCARD_DAYS + ' dias).' : '') + '</small></p>';
     const cats = C.serviceCategoryBest(sv), span = d.icmp && d.icmp.from && d.icmp.to ? Math.max(1, Math.round((d.icmp.to - d.icmp.from) / 3600)) : 0;
     put("svcGrid", legend + sv.groups.map((g, i) => '<section class="svc-group" aria-label="' + esc(g.label) + '"><h4>' + esc(g.label) +
       (g.bad ? '<span class="badge warn">' + g.bad + " com problema</span>" : "") + "</h4>" + categoryLine(cats[i], span) + '<div class="svc-grid">' + g.services.map(tile).join("") + "</div></section>").join(""));
-    text("svcNote", "Cada quadro usa a mesma regra do mapa de ping logo abaixo: sem ping, perda acima de 20% e ping alto contra o normal do próprio destino. Serviço que o Zabbix não devolve para um link aparece como sem leitura, nunca como normal." +
+    text("svcNote", "Cada quadro usa a mesma regra do mapa de ping logo abaixo: sem ping, perda acima de 20% e ping alto contra o normal do próprio destino. Serviço que o Zabbix não devolve" + (V.UM ? "" : " para um link") + " aparece como sem leitura, nunca como normal." +
       (c.discarded ? " Serviço descartado = sem ping em nenhum link há mais de " + V.C.ICMP_DISCARD_DAYS + " dias (pelo histórico do Zabbix): não entra na contagem de problemas e volta a contar assim que responder." : ""));
   };
 

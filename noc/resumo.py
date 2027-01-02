@@ -24,7 +24,7 @@ def _n(v, casas=0):
 def texto(cfg, links, velocidade, agora):
     """links e velocidade: respostas de /api/links e /api/velocidade. Link sem teste recente diz isso, não some."""
     v = {x["id"]: x for x in velocidade["links"]}
-    linhas = ["%s - velocidade dos links" % cfg["nome"], agora.strftime("%d/%m/%Y %H:%M"), ""]
+    linhas = ["%s - velocidade %s" % (cfg["nome"], "dos links" if len(links["links"]) > 1 else "do link"), agora.strftime("%d/%m/%Y %H:%M"), ""]
     for l in links["links"]:
         m, c = v.get(l["id"], {}), l["contract"]
         d, u = m.get("download_mbps"), m.get("upload_mbps")

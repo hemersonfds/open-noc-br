@@ -9,13 +9,17 @@
 
   document.querySelectorAll("[data-nome]").forEach(el => { el.textContent = V.CFG.nome || "NOC"; });
   $("demoAviso").hidden = !V.CFG.demo;
+  if (V.UM) {
+    document.querySelectorAll("[data-um]").forEach(el => { el.textContent = el.dataset.um; });
+    document.querySelectorAll('[data-tab="placar"], #scorePanel, #routesLink').forEach(el => { el.hidden = true; });
+  }
   if (!(V.CFG.servicos || []).length) $("svcPanel").hidden = true;
   if (!(V.CFG.velocidade || {}).cada_min) $("speedPanel").hidden = true;
 
   V.renderWeb = function () {
     const links = (V.store.web.data && V.store.web.data.links) || [], lidos = links.filter(l => V.num(l.ttfb_ms) !== null);
     if (!lidos.length) { marca("webState", "Sem dados", "warn"); put("webBars", '<p class="empty">Nenhuma medição recente.</p>'); return; }
-    marca("webState", lidos.length === links.length ? "Todos medidos" : lidos.length + " de " + links.length + " medidos", lidos.length === links.length ? "ok" : "warn");
+    marca("webState", V.UM ? "Medido" : lidos.length === links.length ? "Todos medidos" : lidos.length + " de " + links.length + " medidos", lidos.length === links.length ? "ok" : "warn");
     const maior = Math.max(...lidos.map(l => l.ttfb_ms));
     put("webBars", links.map(l => {
       const t = V.num(l.ttfb_ms), partes = PARTES.map(([k, nome, cor]) => ({ nome, cor, v: V.num((l.breakdown || {})[k]) })).filter(p => p.v);

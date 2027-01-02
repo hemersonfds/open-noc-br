@@ -45,7 +45,7 @@
     const alvo = $("testAlvo").value.trim(), qual = tipo, minha = ++vez;
     if (!alvo) { $("testAlvo").focus(); return; }
     marca("Medindo"); $("testBotao").disabled = true;
-    V.put($("testCorpo"), '<p class="empty">Pedindo o teste a cada link...</p>');
+    V.put($("testCorpo"), '<p class="empty">' + (V.UM ? "Pedindo o teste..." : "Pedindo o teste a cada link...") + '</p>');
     try {
       const { id } = await pede("/api/testar", { method: "POST", headers: { "Content-Type": "application/json", "X-NOC": "testar" }, body: JSON.stringify({ tipo: qual, alvo }) });
       for (let n = 0; n < 80; n++) {
@@ -55,7 +55,7 @@
         V.put($("testCorpo"), (qual === "ping" ? ping : rota)(r));
         if (r.pronto) {
           const falhas = r.links.filter(l => l.estado === "erro" || (qual === "ping" ? l.media == null : !l.chegou)).length;
-          marca(falhas ? falhas + " sem resposta" : "Todos responderam", falhas ? "warn" : "ok");
+          marca(V.UM ? (falhas ? "Sem resposta" : "Respondeu") : falhas ? falhas + " sem resposta" : "Todos responderam", falhas ? "warn" : "ok");
           return;
         }
       }

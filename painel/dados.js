@@ -9,6 +9,8 @@
   V.FUSO = CFG.fuso || "America/Sao_Paulo";
   V.OPS = {};
   for (const l of CFG.links || []) V.OPS[l.id] = { label: l.nome, color: l.cor };
+  /** Um link so: nao ha com quem comparar. As frases trocam (data-um no HTML) e o que e so disputa some. */
+  V.UM = (CFG.links || []).length === 1;
   /** Marca do link: a inicial do nome na cor dele. */
   V.logoChip = id => (V.OPS[id] ? '<span class="logo inicial" style="--c:' + V.OPS[id].color + '" aria-hidden="true">' + V.esc([...V.OPS[id].label][0].toUpperCase()) + "</span>" : "");
   V.opColor = id => (V.OPS[id] ? V.OPS[id].color : "#8c96a8");
